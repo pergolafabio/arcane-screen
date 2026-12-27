@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "arcane_screen"
-VERSION = "2026.12.4"
+VERSION = "2026.12.5"
 
 # Pinned PiPup build with the dashboard launcher and repeating incoming-call chimes.
 # mhoogenbosch/PiPup is MIT for its own changes; see README "Credits".

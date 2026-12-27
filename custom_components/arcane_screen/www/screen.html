@@ -212,6 +212,12 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
 .pgh .pgt { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 700; letter-spacing: -.5px; min-width: 0; }
 .pgh .pgt b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pgh .pgc { font-size: 26px; font-weight: 600; color: var(--mut); font-variant-numeric: tabular-nums; }
+.pgbody { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding-right: 4px;
+          scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.55) rgba(255,255,255,.08);
+          -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y; }
+.pgbody::-webkit-scrollbar { width: 7px; }
+.pgbody::-webkit-scrollbar-track { background: rgba(255,255,255,.08); border-radius: 8px; }
+.pgbody::-webkit-scrollbar-thumb { background: rgba(255,255,255,.55); border-radius: 8px; }
 .pgcard { padding: 14px 16px; flex: none; }
 .pggrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
 .pggrid .btn:last-child:nth-child(odd) { grid-column: auto; justify-content: flex-start; }
@@ -1029,6 +1035,7 @@ function movePage(delta) {
 function closePage() { PAGE = -1; clearTimeout(pageTimer); el('page').classList.add('hidden'); }
 // A wall screen should find its way home: back to the dashboard after 90 s without a tap.
 function pageIdle() { clearTimeout(pageTimer); if (PAGE >= 0) pageTimer = setTimeout(function () { closePop(); closePage(); }, 90000); }
+el('page').addEventListener('pointerdown', function () { if (PAGE >= 0) pageIdle(); }, { passive: true });
 
 function deviceIdle() {
   clearTimeout(DEVICE_RETURN_TIMER);

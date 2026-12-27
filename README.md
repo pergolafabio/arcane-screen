@@ -87,7 +87,7 @@ To copy settings between screens, open **Export / import configuration** in the 
 
 ### Pages
 
-Up to 8 pages, shown as a row of buttons just above the chips. Tapping one opens a clean screen of its own. Use the previous / next arrows in the top right or swipe across the page content to move between pages without returning to the Main screen. The back arrow returns to Main; the exit button closes the dashboard. It also goes back to Main by itself after 90 seconds without a tap. For each page you choose:
+Up to 8 pages, shown as a row of buttons just above the chips. Tapping one opens a clean screen of its own. Use the previous / next arrows in the top right or swipe horizontally across the page content to move between pages without returning to the Main screen. When content is taller than the display, swipe vertically to scroll; the page title and navigation stay visible. The back arrow returns to Main; the exit button closes the dashboard. It also goes back to Main by itself after 90 seconds without page activity. For each page you choose:
 
 | Option | What it does |
 |---|---|

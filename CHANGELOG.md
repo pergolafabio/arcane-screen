@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.5 (2026-12-27)
+
+- Long page content now scrolls vertically when it exceeds the screen height. The page header stays visible, vertical touch scrolling is enabled, horizontal swipes still navigate between pages, and page activity resets the return-to-main timer.
+
 ## 2026.12.4 (2026-12-27)
 
 - Added **Remove script occurrence** to delete one duplicate script copy along with its variables and custom order entry. Regular configured entities and buttons can still be removed with the × in their Main screen or page editor.
