@@ -128,7 +128,7 @@ Set **HTTPS Home Assistant URL for voice broadcast and calls** on both the calli
 
 ### Button rows and script data
 
-On the Main screen options, choose buttons from any domain. To use the same script more than once, open **Add script occurrence**. The regular entity picker hides entities already selected, so use this option to add a duplicate. Select the script, choose Main button, Main chip, Page button, or Page entity, then choose the page if needed. You can set a separate name and icon for every occurrence.
+On the Main screen options, choose buttons from any domain. To use the same script more than once, open **Add script occurrence**. The regular entity picker hides entities already selected, so use this option to add a duplicate. Select the script, choose Main button, Main chip, Page button, or Page entity, then choose the page if needed. You can set a separate name and icon for every occurrence. Remove an added copy with **Remove script occurrence**; remove regular entities and buttons with the × beside them in their Main screen or page editor.
 
 After adding it, open **Edit script variables** to choose that occurrence and paste its own variables as YAML. Its customized name appears in the list, so you can tell repeated copies apart. You can also change the display name and icon later from the matching button, chip, or page entity menu. Export/import keeps every occurrence and its independent variables.
 

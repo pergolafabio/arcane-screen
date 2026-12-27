@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.4 (2026-12-27)
+
+- Added **Remove script occurrence** to delete one duplicate script copy along with its variables and custom order entry. Regular configured entities and buttons can still be removed with the × in their Main screen or page editor.
+
 ## 2026.12.3 (2026-12-26)
 
 - Added a direct **Add script occurrence** option. It lets the same script be placed multiple times as a main button, chip, page button, or page entity, with separate names, icons, and variables for each occurrence.

@@ -242,6 +242,8 @@ class ArcaneScreenOptions(OptionsFlow):
             menu_options.insert(-1, "reorder_items")
         if self._pages():
             menu_options.insert(-1, "page_layout")
+        if any(isinstance(item, dict) and item.get("id") for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []):
+            menu_options.insert(-1, "remove_script")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
 
     def _script_targets(self) -> list[dict[str, Any]]:
@@ -327,7 +329,7 @@ class ArcaneScreenOptions(OptionsFlow):
             self._script_entity = self._script_target["entity_id"]
             self._script_target_key = self._script_target["key"]
             return await self.async_step_script_yaml()
-        choices = [selector.SelectOptionDict(value="add", label="+ Add another script button or chip")]
+        choices = [selector.SelectOptionDict(value="add", label="+ Add another script occurrence")]
         choices.extend(selector.SelectOptionDict(value=target["key"], label=target["label"]) for target in targets)
         return self.async_show_form(
             step_id="script_data_ui",
@@ -341,6 +343,39 @@ class ArcaneScreenOptions(OptionsFlow):
     async def async_step_add_script(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Start the duplicate-capable script occurrence flow from the options menu."""
         return await self.async_step_script_add(user_input)
+
+    async def async_step_remove_script(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Remove one script occurrence and only that occurrence's data and order entry."""
+        targets = [target for target in self._script_targets() if target["key"].startswith("instance:")]
+        if not targets:
+            return await self.async_step_init()
+        if user_input is not None:
+            key = str(user_input.get("script") or "")
+            instance_id = key.removeprefix("instance:")
+            if any(target["key"] == key for target in targets):
+                options = dict(self.config_entry.options)
+                options[OPT_SCRIPT_INSTANCES] = [
+                    item for item in (options.get(OPT_SCRIPT_INSTANCES) or [])
+                    if not (isinstance(item, dict) and str(item.get("id")) == instance_id)
+                ]
+                data = dict(options.get(OPT_SCRIPT_DATA_INSTANCES) or {})
+                data.pop(key, None)
+                options[OPT_SCRIPT_DATA_INSTANCES] = data
+                order = dict(options.get(OPT_ITEM_ORDER) or {})
+                for section, items in order.items():
+                    if isinstance(items, list):
+                        order[section] = [item for item in items if item != key]
+                options[OPT_ITEM_ORDER] = order
+                return self.async_create_entry(data=options)
+        choices = [selector.SelectOptionDict(value=target["key"], label=target["label"]) for target in targets]
+        return self.async_show_form(
+            step_id="remove_script",
+            data_schema=vol.Schema({
+                vol.Required("script"): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=choices, mode=selector.SelectSelectorMode.LIST)
+                ),
+            }),
+        )
 
     async def async_step_script_add(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}

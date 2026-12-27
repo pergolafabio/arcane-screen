@@ -46,6 +46,7 @@
           "main": "Main screen (weather, calendars, chips, buttons, …)",
           "pages": "Pages (the row of buttons above the chips)",
           "add_script": "Add script occurrence",
+          "remove_script": "Remove script occurrence",
           "button_display": "Customize main and page buttons",
           "chip_display": "Customize main chips",
           "tile_display": "Customize page entities and sensors",
@@ -124,10 +125,15 @@
         "title": "Add a script occurrence",
         "description": "Add a script as a new item, even if the same script is already on the screen. Choose Main button, Main chip, Page button, or Page entity; each occurrence can have its own name, icon, and variables."
       },
+      "remove_script": {
+        "title": "Remove a script occurrence",
+        "description": "Choose the specific script copy to remove. Its saved variables and custom order entry are removed with it.",
+        "data": {"script": "Script occurrence"}
+      },
       "script_add": {
         "title": "Choose the script and location",
         "description": "Choose where this occurrence should appear. The same script can be added more than once.",
-        "data": {"entity_id": "Script", "scope": "Show as", "page_id": "Page", "name": "Button or chip name", "icon": "Icon"}
+        "data": {"entity_id": "Script", "scope": "Show as", "page_id": "Page", "name": "Display name", "icon": "Icon"}
       },
       "script_yaml": {
         "title": "Script variables: {script}",
