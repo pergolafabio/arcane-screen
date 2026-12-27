@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.7 (2026-12-27)
+
+- Clearing a customized button, chip, or page entity name now restores the entity's normal name instead of saving the previous custom text again.
+- Reordered the options menu and clarified its labels and customization help text.
+
 ## 2026.12.6 (2026-12-27)
 
 - Repeated script buttons no longer all glow when their shared Home Assistant script entity is running. Only the button that was pressed gets a brief visual highlight.

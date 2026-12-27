@@ -200,6 +200,11 @@ def _entities(domains: list[str] | None = None, multiple: bool = False) -> selec
     return selector.EntitySelector(selector.EntitySelectorConfig(**cfg))
 
 
+def _suggested(value: Any) -> dict[str, Any]:
+    """Prefill an optional field without making its old value a saved default."""
+    return {"suggested_value": value} if value not in (None, "", []) else {}
+
+
 class ArcaneScreenOptions(OptionsFlow):
     """A menu: the main screen's settings, or the extra pages opened from the row above the chips."""
 
@@ -224,26 +229,27 @@ class ArcaneScreenOptions(OptionsFlow):
         return pages
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        menu_options = ["main", "general", "pages", "add_script", "copy_config"]
-        if self._button_targets():
-            menu_options.insert(2, "button_display")
+        menu_options = ["main", "pages", "general"]
         if self.config_entry.options.get(OPT_CHIPS) or any(
             isinstance(item, dict) and item.get("scope") == "main_chip"
             for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []
         ):
-            menu_options.insert(2, "chip_display")
+            menu_options.append("chip_display")
         if any(page.get("tiles") for page in self._pages()) or any(
             isinstance(item, dict) and item.get("scope") == "page_tile"
             for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []
         ):
-            menu_options.insert(3 if self._button_targets() else 2, "tile_display")
-        menu_options.insert(-1, "script_data_ui")
+            menu_options.append("tile_display")
+        if self._button_targets():
+            menu_options.append("button_display")
+        menu_options.extend(["add_script", "script_data_ui"])
         if self._reorder_sections():
-            menu_options.insert(-1, "reorder_items")
+            menu_options.append("reorder_items")
         if self._pages():
-            menu_options.insert(-1, "page_layout")
+            menu_options.append("page_layout")
         if any(isinstance(item, dict) and item.get("id") for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []):
-            menu_options.insert(-1, "remove_script")
+            menu_options.append("remove_script")
+        menu_options.append("copy_config")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
 
     def _script_targets(self) -> list[dict[str, Any]]:
@@ -824,8 +830,8 @@ class ArcaneScreenOptions(OptionsFlow):
         return self.async_show_form(
             step_id="button_display_edit",
             data_schema=vol.Schema({
-                vol.Optional("name", default=current_name): str,
-                vol.Optional("icon", default=current_icon): selector.SelectSelector(
+                vol.Optional("name", description=_suggested(current_name)): str,
+                vol.Optional("icon", description=_suggested(current_icon)): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=icon_options)
                 ),
             }),
@@ -906,8 +912,8 @@ class ArcaneScreenOptions(OptionsFlow):
         icon_options = [selector.SelectOptionDict(value="", label="Default")]
         icon_options.extend(selector.SelectOptionDict(value=icon, label=icon) for icon in BUTTON_ICONS)
         return self.async_show_form(step_id="chip_display_edit", data_schema=vol.Schema({
-            vol.Optional("name", default=current_name): str,
-            vol.Optional("icon", default=current_icon): selector.SelectSelector(selector.SelectSelectorConfig(options=icon_options)),
+            vol.Optional("name", description=_suggested(current_name)): str,
+            vol.Optional("icon", description=_suggested(current_icon)): selector.SelectSelector(selector.SelectSelectorConfig(options=icon_options)),
         }), description_placeholders={"chip": label})
 
     def _tile_targets(self) -> list[selector.SelectOptionDict]:
@@ -970,8 +976,8 @@ class ArcaneScreenOptions(OptionsFlow):
             icon_options = [selector.SelectOptionDict(value="", label="Default")]
             icon_options.extend(selector.SelectOptionDict(value=icon, label=icon) for icon in BUTTON_ICONS)
             return self.async_show_form(step_id="tile_display_edit", data_schema=vol.Schema({
-                vol.Optional("name", default=current_name): str,
-                vol.Optional("icon", default=current_icon): selector.SelectSelector(selector.SelectSelectorConfig(options=icon_options)),
+                vol.Optional("name", description=_suggested(current_name)): str,
+                vol.Optional("icon", description=_suggested(current_icon)): selector.SelectSelector(selector.SelectSelectorConfig(options=icon_options)),
             }), description_placeholders={"tile": label})
         page_i, tile_i = self._tile_target
         pages = self._pages()
@@ -997,8 +1003,8 @@ class ArcaneScreenOptions(OptionsFlow):
         icon_options = [selector.SelectOptionDict(value="", label="Default")]
         icon_options.extend(selector.SelectOptionDict(value=icon, label=icon) for icon in BUTTON_ICONS)
         return self.async_show_form(step_id="tile_display_edit", data_schema=vol.Schema({
-            vol.Optional("name", default=current_name): str,
-            vol.Optional("icon", default=current_icon): selector.SelectSelector(selector.SelectSelectorConfig(options=icon_options)),
+            vol.Optional("name", description=_suggested(current_name)): str,
+            vol.Optional("icon", description=_suggested(current_icon)): selector.SelectSelector(selector.SelectSelectorConfig(options=icon_options)),
         }), description_placeholders={"tile": label})
 
     async def async_step_copy_config(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
