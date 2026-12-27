@@ -1328,13 +1328,25 @@ function openLightControls(b) {
 function btnTap(b) {
   if (b.classList.contains('busy') || !ACT) return;
   var isHeld = heldButton === b;
+  var isScript = b.getAttribute('data-domain') === 'script';
   heldButton = null;
   if (isHeld && b.getAttribute('data-domain') === 'light') { openLightControls(b); return; }
-  b.classList.add('busy'); b.classList.toggle('on');
+  b.classList.add('busy');
+  if (isScript) {
+    clearTimeout(b._scriptFlashTimer);
+    b.classList.add('on');
+    b._scriptFlashTimer = setTimeout(function () { b.classList.remove('on'); }, 900);
+  } else {
+    b.classList.toggle('on');
+  }
   var body = { kind: 'button', i: +b.getAttribute('data-btn'), hold: isHeld };
   if (b.hasAttribute('data-p')) body.p = +b.getAttribute('data-p');
   send(body).then(function () { b.classList.remove('busy'); })
-    .catch(function () { b.classList.remove('busy'); b.classList.toggle('on'); });
+    .catch(function () {
+      b.classList.remove('busy');
+      if (isScript) { clearTimeout(b._scriptFlashTimer); b.classList.remove('on'); }
+      else b.classList.toggle('on');
+    });
 }
 
 // ---------- popouts ----------

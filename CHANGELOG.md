@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.6 (2026-12-27)
+
+- Repeated script buttons no longer all glow when their shared Home Assistant script entity is running. Only the button that was pressed gets a brief visual highlight.
+
 ## 2026.12.5 (2026-12-27)
 
 - Long page content now scrolls vertically when it exceeds the screen height. The page header stays visible, vertical touch scrolling is enabled, horizontal swipes still navigate between pages, and page activity resets the return-to-main timer.

@@ -1377,7 +1377,9 @@ def button_for(st: State | None, eid: str, i: int, name_override: str = "", icon
     return {
         "i": i,
         "name": _short(name_override.strip()) if name_override.strip() else _short(st.name) if st else eid,
-        "on": bool(st and st.state == "on"),
+        # A script entity can be rendered as several independently configured buttons.
+        # Its HA state is shared, so reflecting it here would light every copy at once.
+        "on": domain != "script" and bool(st and st.state == "on"),
         "domain": domain,
         "icon": icon_override or ("bulb" if domain == "light" else "fan" if domain == "fan" else "play" if domain in PRESS_DOMAINS else "power"),
         "brightness": attrs.get("brightness"),
