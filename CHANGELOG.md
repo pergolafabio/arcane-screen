@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.8 (2026-12-28)
+
+- Promoted the tested `2026.12.8b1` update to stable. This release uses the official PiPup `1.4.0-beta.1` APK with saved dashboard launcher support and sound-only call chimes.
+- Added a per-screen **Uninstall PiPup** configuration button. Use **Reinstall PiPup APK** to install this release's pinned APK again.
+
 ## 2026.12.8b1 (2026-12-28)
 
 - Updated PiPup to the official upstream `1.4.0-beta.1` APK, verified by its published SHA-256. PiPup's new `/launcher` API now saves the dashboard popup that opens when its app icon is tapped; incoming call chimes use the upstream sound-only API.
