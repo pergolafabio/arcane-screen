@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.8b1 (2026-12-28)
+
+- Updated PiPup to the official upstream `1.4.0-beta.1` APK, verified by its published SHA-256. PiPup's new `/launcher` API now saves the dashboard popup that opens when its app icon is tapped; incoming call chimes use the upstream sound-only API.
+- Added a per-screen **Uninstall PiPup** configuration button. Use **Reinstall PiPup APK** to install this release's pinned APK again.
+
 ## 2026.12.7 (2026-12-27)
 
 - Clearing a customized button, chip, or page entity name now restores the entity's normal name instead of saving the previous custom text again.
@@ -63,7 +68,7 @@ Feature release since the Arcane Screen fork from the original 0.1.3.1 release.
 - **Screen-to-screen navigation:** swipe between configured devices from the main screen; the active screen name appears above the clock, and the original screen returns after 90 seconds.
 - **PiPup controls and diagnostics:** inspect the installed APK, permissions and memory; apply permissions or reinstall PiPup from the integration; open Android settings; configure nightly restarts; and automatically trim memory when needed.
 
-Related open PiPup pull requests:
+PiPup pull requests included in this feature set:
 
 - [#113 Add sound-only playback endpoint](https://github.com/mhoogenbosch/PiPup/pull/113)
 - [#115 Return to saved Arcane dashboard from PiPup launcher](https://github.com/mhoogenbosch/PiPup/pull/115)

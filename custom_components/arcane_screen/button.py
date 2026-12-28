@@ -23,6 +23,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         WakeScreenButton(mgr),
         ApplyPipupPermissionsButton(mgr),
         ReinstallPipupButton(mgr),
+        UninstallPipupButton(mgr),
     ])
 
 
@@ -129,3 +130,23 @@ class ReinstallPipupButton(ButtonEntity):
             await self.mgr.screen.install_pipup(self.mgr.microphone_origin, force=True)
         except ScreenError as err:
             raise HomeAssistantError(f"Couldn't reinstall PiPup: {err}") from err
+
+
+class UninstallPipupButton(ButtonEntity):
+    """Remove PiPup from this Android screen."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "uninstall_pipup"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:package-down"
+
+    def __init__(self, mgr: ScreenManager) -> None:
+        self.mgr = mgr
+        self._attr_unique_id = f"{mgr.entry.entry_id}_uninstall_pipup"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, mgr.entry.entry_id)})
+
+    async def async_press(self) -> None:
+        try:
+            await self.mgr.screen.uninstall_pipup()
+        except ScreenError as err:
+            raise HomeAssistantError(f"Couldn't uninstall PiPup: {err}") from err

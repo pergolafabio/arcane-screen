@@ -112,7 +112,7 @@ First, open Arcane Screen options → **General settings** and enter **HTTPS Hom
 
 Tap the microphone button, select one or more other configured screens, choose how many times the clip should play, then press **Record voice**, **Stop**, and **Send**. After sending, press **Send again** to replay the same clip without recording it again. Repeat choices from 1 to 5 are saved on that screen; the next broadcast starts with the last value you chose. Each selected screen waits for one playback to finish before the next repeat. The clip is limited to 60 seconds and 8 MB, held temporarily by Home Assistant, and served only to devices on the local network through a random, short-lived URL.
 
-Cross-screen swiping lets you move between configured devices from the Main screen; the active screen name appears above the clock. After 90 seconds without interaction, it returns to the screen where you started. The pinned PiPup build is based on upstream `1.3.0` and reports `1.3.0-arcane6`; it includes the dashboard launcher fix, a sound-only endpoint for repeating call chimes, and `MODIFY_AUDIO_SETTINGS` for WebView microphone capture. The launcher was verified on device 0.72. Use `arcane_screen.open_pipup_app_settings` to open PiPup's own status and permission screen. PiPup restricts WebView microphone access to the configured HTTPS origin. During install/update, Arcane Screen grants microphone access and its Android audio/overlay permissions over ADB; on Android 13 and newer it also grants notification permission. PiPup notification channels remain controlled in Android Settings. When switching to an APK with a lower Android versionCode, Arcane Screen first tries Android's downgrade install option; if Android rejects it, the integration uninstalls and reinstalls PiPup, then reapplies permissions.
+Cross-screen swiping lets you move between configured devices from the Main screen; the active screen name appears above the clock. After 90 seconds without interaction, it returns to the screen where you started. This beta pins the official upstream [PiPup 1.4.0-beta.1](https://github.com/mhoogenbosch/PiPup/releases/tag/v1.4.0-beta.1) APK. Arcane saves its dashboard popup through PiPup's `/launcher` API, so tapping the PiPup app icon brings the dashboard back; call chimes use PiPup's sound-only API. Use `arcane_screen.open_pipup_app_settings` to open PiPup's own status and permission screen. PiPup restricts WebView microphone access to the configured HTTPS origin. During install/update, Arcane Screen grants microphone access and its Android audio/overlay permissions over ADB; on Android 13 and newer it also grants notification permission. PiPup notification channels remain controlled in Android Settings. When switching to an APK with a lower Android versionCode, Arcane Screen first tries Android's downgrade install option; if Android rejects it, the integration uninstalls and reinstalls PiPup, then reapplies permissions.
 
 Each screen device includes a **PiPup health summary**, an **Installed PiPup version** sensor, and separate sensors for microphone, overlay, audio-settings, and notification access. Permission sensors show Granted, Not granted, Not required, Unknown, or Unavailable. They share one ADB check and refresh every five minutes.
 
@@ -120,7 +120,7 @@ Each screen also has a **PiPup memory** diagnostic sensor. Its value is PiPup's 
 
 Each screen device also has an **Apply PiPup permissions** button under diagnostic controls. Press it to reapply the Android permissions over ADB without restarting PiPup or Home Assistant. It can only grant permissions declared by the installed APK.
 
-The **Reinstall PiPup APK** button downloads and checksum-verifies the integration's expected PiPup APK, installs it, reapplies permissions, and restarts PiPup. If Android requires replacing an APK signed by a different certificate, PiPup's local app data is reset.
+The **Reinstall PiPup APK** button downloads and checksum-verifies the integration's expected PiPup APK, installs it, reapplies permissions, and restarts PiPup. **Uninstall PiPup** removes the app from that screen; press Reinstall PiPup APK to put it back. If Android requires replacing an APK signed by a different certificate, PiPup's local app data is reset.
 
 ### Screen calls
 
@@ -234,7 +234,7 @@ To remove it:
 
 ## Credits
 
-- [PiPup](https://github.com/mhoogenbosch/PiPup) by Martijn Hoogenbosch and contributors (MIT), a fork of the original PiPup by Rob Groenendijk. Arcane Screen pins the PiPup APK bundled with its `2026.12.0` release, based on upstream [v1.3.0](https://github.com/mhoogenbosch/PiPup/releases/tag/v1.3.0), which includes `MODIFY_AUDIO_SETTINGS` for intercom WebView microphone capture.
+- [PiPup](https://github.com/mhoogenbosch/PiPup) by Martijn Hoogenbosch and contributors (MIT), a fork of the original PiPup by Rob Groenendijk. Arcane Screen pins the checksum-verified upstream PiPup APK from each integration release. This beta uses [v1.4.0-beta.1](https://github.com/mhoogenbosch/PiPup/releases/tag/v1.4.0-beta.1), which includes the saved dashboard launcher and sound-only playback APIs.
 - Wallpapers are original artwork made for this project.
 - Uses [adb-shell](https://github.com/JeffLIrion/adb_shell).
 

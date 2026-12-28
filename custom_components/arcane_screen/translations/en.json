@@ -269,6 +269,9 @@
       },
       "reinstall_pipup": {
         "name": "Reinstall PiPup APK"
+      },
+      "uninstall_pipup": {
+        "name": "Uninstall PiPup"
       }
     },
     "switch": {

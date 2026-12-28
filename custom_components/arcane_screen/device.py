@@ -82,20 +82,6 @@ class Screen:
             return None
 
     async def show(self, url: str, width: int, height: int, *, sound: str | None = None) -> bool:
-        try:
-            home = await get_async_client(self.hass).post(
-                f"{self._base}/home", params={"url": url, "width": width, "height": height}, timeout=10
-            )
-            if home.status_code >= 300:
-                _LOGGER.warning(
-                    "PiPup on %s couldn't save the Arcane dashboard launcher target (HTTP %s)",
-                    self.host,
-                    home.status_code,
-                )
-                return False
-        except httpx.HTTPError as err:
-            _LOGGER.debug("save PiPup launcher target on %s failed: %s", self.host, err)
-            return False
         body = {
             "id": POPUP_ID,
             "duration": 0,
@@ -109,6 +95,16 @@ class Screen:
         if sound:
             body["sound"] = sound
         try:
+            launcher = await get_async_client(self.hass).post(
+                f"{self._base}/launcher", json=body, timeout=10
+            )
+            if launcher.status_code >= 300:
+                _LOGGER.warning(
+                    "PiPup on %s couldn't save the dashboard launcher popup (HTTP %s)",
+                    self.host,
+                    launcher.status_code,
+                )
+                return False
             r = await get_async_client(self.hass).post(f"{self._base}/notify", json=body, timeout=15)
             return r.status_code < 300
         except httpx.HTTPError as err:
@@ -274,6 +270,12 @@ class Screen:
 
     async def restart_pipup(self) -> None:
         await self.adb(*RESTART_CMDS)
+
+    async def uninstall_pipup(self) -> None:
+        """Remove PiPup from this screen through ADB."""
+        (result,) = await self.adb(f"pm uninstall {PIPUP_PACKAGE}")
+        if "success" not in result.lower():
+            raise ScreenError(f"Android couldn't uninstall PiPup ({result[:160]})")
 
     async def open_pipup_notification_settings(self) -> None:
         """Open PiPup's Android notification settings so its sound can be changed on the device."""
