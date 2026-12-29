@@ -158,6 +158,7 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
 .weatherHead { display: flex; align-items: center; gap: 14px; height: 46px; flex: none; }
 .weatherHead b { flex: 1; font-size: 28px; }
 .weatherBody { flex: 1; min-height: 0; display: grid; grid-template-rows: 118px 112px minmax(0,1fr); gap: 10px; }
+.weatherBody.noHours { grid-template-rows: 118px minmax(0,1fr); }
 .weatherCard { box-sizing: border-box; padding: 12px 16px; border-radius: 18px; min-height: 0; }
 .weatherNow { display: flex; align-items: center; gap: 16px; }
 .weatherNowIcon { width: 72px; flex: none; display: flex; justify-content: center; }
@@ -908,10 +909,10 @@ function renderWeatherPage() {
     now.wind == null ? '' : 'Wind ' + r0(now.wind) + ' ' + (now.wind_unit || ''),
     today.chance == null ? '' : 'Rain chance today ' + r0(today.chance) + '%'
   ].filter(Boolean).join('  ·  ');
-  var hoursHtml = hourly.length ? hourly.map(function (h, i) {
+  var hoursHtml = hourly.map(function (h, i) {
     return '<div class="weatherHour"><span>' + (i === 0 ? 'Now' : hourLabel(h.t)) + '</span>' + svg(iconFor(h.cond), 24) +
       '<b>' + weatherValue(h.temp, unit) + '</b>' + (h.chance == null ? '' : '<span>' + r0(h.chance) + '% rain</span>') + '</div>';
-  }).join('') : '<span class="weatherDayCond">No hourly forecast available</span>';
+  }).join('');
   var daysHtml = daily.length ? daily.map(function (day) {
     var dayKind = iconFor(day.cond);
     return '<div class="weatherDay"><span class="weatherDayName">' + esc(dayName(day.d)) + '</span>' + svg(dayKind, 24) +
@@ -919,10 +920,11 @@ function renderWeatherPage() {
       '<span class="weatherDayTemps"><span>' + weatherValue(day.low, unit) + '</span><b>' + weatherValue(day.high, unit) + '</b></span>' +
       '<span class="weatherDayRain">' + (day.chance == null ? '' : r0(day.chance) + '% rain') + '</span></div>';
   }).join('') : '<div class="weatherEmpty">This weather entity does not provide a daily forecast.</div>';
+  body.classList.toggle('noHours', !hourly.length);
   body.innerHTML = '<div class="glass weatherCard weatherNow"><div class="weatherNowIcon">' + svg(kind, 54) + '</div><div class="weatherNowTemp">' + weatherValue(now.temp, unit) + '</div>' +
     '<div class="weatherNowText"><b>' + esc(LABELS[kind] || now.cond || 'Current weather') + '</b><span>' + esc(currentDetails || 'Current conditions') + '</span>' +
     '<span>' + (today.low == null && today.high == null ? '' : 'Today: low ' + weatherValue(today.low, unit) + ' · high ' + weatherValue(today.high, unit)) + '</span></div></div>' +
-    '<div class="glass weatherCard"><div class="weatherDetailTitle">Next hours</div><div class="weatherHours">' + hoursHtml + '</div></div>' +
+    (hourly.length ? '<div class="glass weatherCard"><div class="weatherDetailTitle">Next hours</div><div class="weatherHours">' + hoursHtml + '</div></div>' : '') +
     '<div class="glass weatherCard weatherDays"><div class="weatherDetailTitle">Daily forecast</div>' + daysHtml + '</div>';
   glassify();
 }

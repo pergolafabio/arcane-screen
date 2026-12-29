@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.15 (2026-12-29)
+
+- Hide the weather detail page's **Next hours** card when the selected weather provider returns no hourly forecast.
+
 ## 2026.12.14 (2026-12-29)
 
 - Reorganized the options menu with clearer Main screen, Pages, button, sensor, layout, reorder, general settings, and backup sections. Main screen chips now appear alongside main buttons in the same name/icon customization picker. Grouped script occurrence, variable editing, and removal actions under **Scripts**.
