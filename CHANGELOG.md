@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.9 (2026-12-29)
+
+- Updated the bundled, checksum-verified PiPup APK from `1.4.0-beta.1` to stable upstream `1.4.0`. It has the same tested launcher and sound-only APIs.
+
 ## 2026.12.8 (2026-12-28)
 
 - Promoted the tested `2026.12.8b1` update to stable. This release uses the official PiPup `1.4.0-beta.1` APK with saved dashboard launcher support and sound-only call chimes.

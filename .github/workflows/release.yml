@@ -39,14 +39,14 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Download official PiPup 1.4.0-beta.1 APK
+      - name: Download official PiPup 1.4.0 APK
         if: steps.version.outputs.version != ''
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 \
-            https://github.com/mhoogenbosch/PiPup/releases/download/v1.4.0-beta.1/PiPup.apk \
+            https://github.com/mhoogenbosch/PiPup/releases/download/v1.4.0/PiPup.apk \
             --output "$RUNNER_TEMP/PiPup.apk"
-          echo '8502b5632c161ead02eb3e79828cdb85bf8a69c3a97ee6038dfd8adb44f27f5d  PiPup.apk' \
+          echo 'a65c088c0c9abd343daf75e34886ad6d67fc076135c20a1515a1005461434d8a  PiPup.apk' \
             | (cd "$RUNNER_TEMP" && sha256sum --check --status)
           cd "$RUNNER_TEMP"
           sha256sum PiPup.apk > PiPup.apk.sha256
