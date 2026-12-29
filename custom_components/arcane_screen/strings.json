@@ -163,7 +163,7 @@
       "page_layout_row": {
         "title": "Edit page row",
         "description": "Set how many {item_type} appear in this row (up to 7) and an optional heading above it.",
-        "data": {"size": "Items in this row", "header": "Row heading", "delete": "Delete this row"}
+        "data": {"size": "Items in this row", "header": "Row heading (optional)", "delete": "Delete this row"}
       },
       "export_config": {
         "title": "Export screen config",

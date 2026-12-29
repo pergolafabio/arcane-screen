@@ -708,7 +708,7 @@ class ArcaneScreenOptions(OptionsFlow):
             vol.Required("size", default=default_size): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=7, step=1, mode=selector.NumberSelectorMode.BOX)
             ),
-            vol.Required("header", default=default_header): str,
+            vol.Optional("header", default=default_header): str,
         }
         if index is not None:
             fields[vol.Required("delete", default=False)] = bool

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.11 (2026-12-29)
+
+- Page row headings are optional and can be saved blank.
+
 ## 2026.12.10 (2026-12-29)
 
 - Vacuum entities on the screen now open vacuum controls instead of trying to toggle the entity. The popup provides the actions and fan-speed selector supported by that vacuum.
