@@ -300,6 +300,52 @@ class Screen:
         out = out.strip()
         return out.split("=", 1)[1].strip() if "=" in out else None
 
+    @staticmethod
+    def _version_tuple(value: Any) -> tuple[int, int, int] | None:
+        match = re.match(r"^\s*v?(\d+)\.(\d+)\.(\d+)", str(value or ""), re.IGNORECASE)
+        return tuple(int(part) for part in match.groups()) if match else None
+
+    async def verify_preinstalled_pipup(self) -> str:
+        """Verify a manually installed PiPup over HTTP without using ADB."""
+        state = await self.pipup_state()
+        if not isinstance(state, dict):
+            raise ScreenError("Couldn't reach PiPup on port 7979. Install and start PiPup, then try again.")
+        if str(state.get("app") or "").strip().lower() != "pipup":
+            raise ScreenError("The service on port 7979 didn't identify itself as PiPup.")
+        version = str(state.get("version") or "").strip()
+        version_tuple = self._version_tuple(version)
+        if not version_tuple or version_tuple < (1, 4, 0):
+            raise ScreenError("This mode needs PiPup 1.4.0 or newer. Install a compatible PiPup APK and try again.")
+        permissions = state.get("permissions")
+        if not isinstance(permissions, dict) or permissions.get("overlay") is not True:
+            raise ScreenError("PiPup reports that overlay permission is off. Enable Display over other apps on the panel, then try again.")
+        return version
+
+    async def external_pipup_diagnostics(self) -> dict[str, Any]:
+        """Read version and overlay status from PiPup's HTTP state endpoint."""
+        state = await self.pipup_state()
+        if not isinstance(state, dict):
+            return {"state": "unavailable", "expected_version": f"{PIPUP_VERSION}+"}
+        version = str(state.get("version") or "").strip() or None
+        version_tuple = self._version_tuple(version)
+        permissions = state.get("permissions") if isinstance(state.get("permissions"), dict) else {}
+        overlay = permissions.get("overlay")
+        compatible = bool(version_tuple and version_tuple >= (1, 4, 0))
+        overlay_ok = overlay is True
+        return {
+            "state": "ok" if compatible and overlay_ok else "attention",
+            "installed_version": version,
+            "expected_version": f"{PIPUP_VERSION}+",
+            "version_matches": compatible,
+            "microphone_permission": permissions.get("microphone"),
+            "microphone_appop": None,
+            "microphone_access": permissions.get("microphone"),
+            "audio_routing_permission": None,
+            "overlay_appop": "allow" if overlay_ok else "ignore" if overlay is False else None,
+            "overlay_access": overlay,
+            "notification_permission": "unknown",
+        }
+
     async def _install_pipup_apk(self, dev) -> str:
         """Install the pinned APK, allowing a safe version downgrade when switching releases."""
         install_command = "pm install -r /data/local/tmp/pipup.apk"
@@ -319,8 +365,10 @@ class Screen:
             res = str(await dev.shell(install_command, transport_timeout_s=SHELL_WAIT, read_timeout_s=180))
         return res
 
-    async def pipup_diagnostics(self) -> dict[str, Any]:
+    async def pipup_diagnostics(self, *, external: bool = False) -> dict[str, Any]:
         """Read the installed PiPup version and the Android permissions it needs."""
+        if external:
+            return await self.external_pipup_diagnostics()
         package_dump, sdk_text, overlay_output, microphone_output = await self.adb(
             f"dumpsys package {PIPUP_PACKAGE}",
             "getprop ro.build.version.sdk",

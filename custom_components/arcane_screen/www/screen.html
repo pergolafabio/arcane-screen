@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=1024, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arcane Screen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,9 +17,10 @@
 <style>
 :root { --fg: #FFFFFF; --mut: rgba(255, 255, 255, .74); --dim: rgba(255, 255, 255, .56); --base: #080C24; --veil: rgba(0, 0, 0, 0);
         --wall: url(wall-eclipse-1.webp); --wglass: url(wall-eclipse-1-glass.webp); }
-html, body { margin: 0; width: 1024px; height: 600px; overflow: hidden; background: transparent; color: var(--fg);
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; color: var(--fg);
              font-family: Inter, -apple-system, system-ui, sans-serif;
              -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { width: 1024px; height: 600px; transform: scale(var(--stage-scale-x, 1), var(--stage-scale-y, 1)); transform-origin: top left; }
 /* The WebView is white underneath, so the page itself stays solid dark and only its contents fade
    (fading the whole page let white through: seen on a real screen 25 Nov). */
 html { background: #080C24; }
@@ -482,6 +483,15 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
   <div class="glass" id="banner"><span class="ic"></span><div class="tx"><div class="tt"></div><div class="ss"></div></div></div>
 </div>
 <script>
+function fitStageToViewport() {
+  var width = window.innerWidth || document.documentElement.clientWidth || 1024;
+  var height = window.innerHeight || document.documentElement.clientHeight || 600;
+  document.documentElement.style.setProperty('--stage-scale-x', String(width / 1024));
+  document.documentElement.style.setProperty('--stage-scale-y', String(height / 600));
+}
+fitStageToViewport();
+window.addEventListener('resize', fitStageToViewport);
+
 var Q = new URLSearchParams(location.search);
 var HASH = new URLSearchParams(location.hash.slice(1));   // #feed=...&act=...  (a #fragment is never sent to a server)
 var FEED = HASH.get('feed'), ACT = HASH.get('act'), SELF_ID = Q.get('id') || 'arcane_screen';

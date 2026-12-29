@@ -33,6 +33,7 @@ from .const import (
     CONF_HIK_USER,
     CONF_HOST,
     CONF_KEY,
+    CONF_PIPUP_EXTERNAL,
     COVER_DOMAIN,
     DOMAIN,
     EVENT_NOTICE_CLEARED,
@@ -123,6 +124,7 @@ class ScreenManager:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
+        self.external_pipup = bool(entry.data.get(CONF_PIPUP_EXTERNAL))
         d = entry.data
         self.key: str = d[CONF_KEY]
         self.screen = Screen(hass, d[CONF_HOST], d.get(CONF_ADB_PORT, 5555), d.get(CONF_HIK_USER), d.get(CONF_HIK_PASSWORD))
@@ -326,10 +328,11 @@ class ScreenManager:
 
     # ------------------------------------------------------------------ life cycle
     async def async_start(self) -> None:
-        try:
-            await self.screen.configure_pipup_microphone(self.microphone_origin)
-        except ScreenError as err:
-            _LOGGER.warning("%s: couldn't configure PiPup microphone access over ADB: %s", self.entry.title, err)
+        if not self.external_pipup:
+            try:
+                await self.screen.configure_pipup_microphone(self.microphone_origin)
+            except ScreenError as err:
+                _LOGGER.warning("%s: couldn't configure PiPup microphone access over ADB: %s", self.entry.title, err)
         saved = await self._store.async_load()
         if isinstance(saved, dict):
             self.notices = {k: v for k, v in saved.items() if isinstance(v, dict)}
@@ -351,11 +354,11 @@ class ScreenManager:
             self._unsubs.append(async_track_time_interval(
                 self.hass, self._refresh_energy, timedelta(minutes=ENERGY_REFRESH_MINUTES)
             ))
-        if self.opts.get(OPT_AUTO_MEMORY_TRIM, DEFAULT_AUTO_MEMORY_TRIM):
+        if not self.external_pipup and self.opts.get(OPT_AUTO_MEMORY_TRIM, DEFAULT_AUTO_MEMORY_TRIM):
             self._unsubs.append(async_track_time_interval(
                 self.hass, self._trim_memory_if_needed, timedelta(minutes=AUTO_MEMORY_TRIM_INTERVAL_MINUTES)
             ))
-        if self.opts.get(OPT_RESTART_ENABLED, DEFAULT_RESTART_ENABLED):
+        if not self.external_pipup and self.opts.get(OPT_RESTART_ENABLED, DEFAULT_RESTART_ENABLED):
             hh, mm, ss = (int(x) for x in str(self.opts.get(OPT_RESTART_TIME, DEFAULT_RESTART_TIME)).split(":"))
             self._unsubs.append(async_track_time_change(self.hass, self._nightly, hour=hh, minute=mm, second=ss))
         call = self.opts.get(OPT_CALL)

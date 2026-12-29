@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "arcane_screen"
-VERSION = "2026.12.9"
+VERSION = "2026.12.12"
 
 # Pinned upstream PiPup beta with the saved dashboard launcher and repeating incoming-call chimes.
 # mhoogenbosch/PiPup is MIT for its own changes; see README "Credits".
@@ -17,6 +17,7 @@ POPUP_ID = "arcane_screen"
 CONF_HOST = "host"
 CONF_NAME = "name"
 CONF_PLATFORM = "platform"          # "hikvision" or "android"
+CONF_PIPUP_EXTERNAL = "pipup_installed_manually"
 CONF_HIK_USER = "hik_username"
 CONF_HIK_PASSWORD = "hik_password"
 CONF_ADB_PORT = "adb_port"

@@ -3,13 +3,14 @@
     "step": {
       "user": {
         "title": "Add a screen",
-        "description": "The screen must be on your network. On a Hikvision indoor station the next step switches ADB on with the station's admin login. On any other Android screen, turn on network ADB yourself first and accept the 'Allow debugging' prompt on the screen the first time.",
+        "description": "The screen must be on your network. Normal setup installs and configures PiPup over ADB. On Hikvision, the next step asks for the station admin login; on other Android screens, enable network ADB first. If PiPup is already installed with overlay permission enabled, choose the manual option to skip ADB.",
         "data": {
           "name": "Name",
           "host": "Screen's IP address",
           "platform": "Screen type",
           "adb_port": "ADB port",
-          "ha_url": "Address the screen uses to reach Home Assistant"
+          "ha_url": "Address the screen uses to reach Home Assistant",
+          "pipup_installed_manually": "PiPup is already installed and overlay permission is enabled (skip ADB)"
         }
       },
       "hikvision": {
@@ -26,7 +27,8 @@
       }
     },
     "progress": {
-      "installing": "Installing PiPup and granting its required Android permissions. This can take a minute or two."
+      "installing": "Installing PiPup and granting its required Android permissions. This can take a minute or two.",
+      "checking_existing": "Checking the installed PiPup version and overlay permission over HTTP."
     },
     "error": {
       "hik_auth": "The screen refused that username or password.",

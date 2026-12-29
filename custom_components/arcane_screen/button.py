@@ -16,15 +16,19 @@ from .manager import ScreenManager
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     mgr = hass.data[DOMAIN][entry.entry_id]
-    add([
-        RestartPipupButton(mgr),
+    entities = [
         ShowWelcomeButton(mgr),
         CloseWelcomeButton(mgr),
         WakeScreenButton(mgr),
-        ApplyPipupPermissionsButton(mgr),
-        ReinstallPipupButton(mgr),
-        UninstallPipupButton(mgr),
-    ])
+    ]
+    if not mgr.external_pipup:
+        entities.extend([
+            RestartPipupButton(mgr),
+            ApplyPipupPermissionsButton(mgr),
+            ReinstallPipupButton(mgr),
+            UninstallPipupButton(mgr),
+        ])
+    add(entities)
 
 
 class RestartPipupButton(ButtonEntity):

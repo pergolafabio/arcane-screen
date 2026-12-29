@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.12 (2026-12-29)
+
+- Added a setup option for PiPup that is already installed. It validates PiPup's version and overlay permission over HTTP and skips ADB-based installation and maintenance.
+- Scaled the Arcane Screen page to the PiPup WebView viewport so configured width and height also resize the page content.
+
 ## 2026.12.11 (2026-12-29)
 
 - Page row headings are optional and can be saved blank.

@@ -122,12 +122,18 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         for m in targets(call):
             await m.async_dismiss(call.data.get("minutes"))
 
+    def require_adb(m: ScreenManager) -> None:
+        if m.external_pipup:
+            raise HomeAssistantError("This screen uses an externally installed PiPup; Android ADB maintenance is disabled.")
+
     async def restart(call: ServiceCall) -> None:
         for m in targets(call):
+            require_adb(m)
             await m.async_restart_pipup()
 
     async def open_pipup_notification_settings(call: ServiceCall) -> None:
         for m in targets(call):
+            require_adb(m)
             try:
                 await m.screen.open_pipup_notification_settings()
             except ScreenError as err:
@@ -135,6 +141,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     async def open_pipup_app_settings(call: ServiceCall) -> None:
         for m in targets(call):
+            require_adb(m)
             try:
                 await m.screen.open_pipup_app_settings()
             except ScreenError as err:
@@ -142,6 +149,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     async def open_system_settings(call: ServiceCall) -> None:
         for m in targets(call):
+            require_adb(m)
             try:
                 await m.screen.open_system_settings()
             except ScreenError as err:
@@ -149,6 +157,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     async def install(call: ServiceCall) -> None:
         for m in targets(call):
+            require_adb(m)
             try:
                 await m.screen.install_pipup(m.microphone_origin)
             except ScreenError as err:
@@ -175,12 +184,15 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     mgr = ScreenManager(hass, entry)
     try:
-        if await mgr.screen.pipup_installed_version() != PIPUP_VERSION:
+        if mgr.external_pipup:
+            await mgr.screen.verify_preinstalled_pipup()
+        elif await mgr.screen.pipup_installed_version() != PIPUP_VERSION:
             await mgr.screen.install_pipup(mgr.microphone_origin)
         else:
             await mgr.screen.ensure_pipup_permissions()
     except ScreenError as err:
-        raise ConfigEntryNotReady(f"Couldn't install Arcane PiPup: {err}") from err
+        action = "verify manually installed PiPup" if mgr.external_pipup else "install Arcane PiPup"
+        raise ConfigEntryNotReady(f"Couldn't {action}: {err}") from err
     hass.data[DOMAIN][entry.entry_id] = mgr
     for other in hass.data[DOMAIN].values():
         other.push()

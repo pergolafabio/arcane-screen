@@ -24,6 +24,7 @@ from .const import (
     CONF_KEY,
     CONF_NAME,
     CONF_PLATFORM,
+    CONF_PIPUP_EXTERNAL,
     DEFAULT_ADB_PORT,
     DEFAULT_HEIGHT,
     DEFAULT_AUTO_MEMORY_TRIM,
@@ -97,6 +98,8 @@ class ArcaneScreenFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(user_input[CONF_HOST].strip())
             self._abort_if_unique_id_configured()
             self.data = {**user_input, CONF_HOST: user_input[CONF_HOST].strip()}
+            if user_input.get(CONF_PIPUP_EXTERNAL):
+                return await self.async_step_install()
             if user_input[CONF_PLATFORM] == PLATFORM_HIKVISION:
                 return await self.async_step_hikvision()
             return await self.async_step_install()
@@ -111,6 +114,7 @@ class ArcaneScreenFlow(ConfigFlow, domain=DOMAIN):
                 ),
                 vol.Required(CONF_ADB_PORT, default=DEFAULT_ADB_PORT): vol.Coerce(int),
                 vol.Required(CONF_HA_URL, default=_default_url(self.hass)): str,
+                vol.Required(CONF_PIPUP_EXTERNAL, default=False): bool,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema)
@@ -143,14 +147,18 @@ class ArcaneScreenFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_install(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._task is None:
-            from .device import Screen
+            from .device import Screen, ScreenError
 
             screen = Screen(
                 self.hass, self.data[CONF_HOST], self.data[CONF_ADB_PORT], self.data.get(CONF_HIK_USER), self.data.get(CONF_HIK_PASSWORD)
             )
-            self._task = self.hass.async_create_task(screen.install_pipup())
+            if self.data.get(CONF_PIPUP_EXTERNAL):
+                self._task = self.hass.async_create_task(screen.verify_preinstalled_pipup())
+            else:
+                self._task = self.hass.async_create_task(screen.install_pipup())
         if not self._task.done():
-            return self.async_show_progress(step_id="install", progress_action="installing", progress_task=self._task)
+            action = "checking_existing" if self.data.get(CONF_PIPUP_EXTERNAL) else "installing"
+            return self.async_show_progress(step_id="install", progress_action=action, progress_task=self._task)
         try:
             self._task.result()
         except ScreenError as err:
@@ -180,8 +188,8 @@ class ArcaneScreenFlow(ConfigFlow, domain=DOMAIN):
             options={
                 OPT_SCREEN_MODE: DEFAULT_SCREEN_MODE,
                 OPT_DASHBOARD_PATH: DEFAULT_DASHBOARD_PATH,
-                OPT_RESTART_ENABLED: DEFAULT_RESTART_ENABLED,
-                OPT_AUTO_MEMORY_TRIM: DEFAULT_AUTO_MEMORY_TRIM,
+                OPT_RESTART_ENABLED: DEFAULT_RESTART_ENABLED if not self.data.get(CONF_PIPUP_EXTERNAL) else False,
+                OPT_AUTO_MEMORY_TRIM: DEFAULT_AUTO_MEMORY_TRIM if not self.data.get(CONF_PIPUP_EXTERNAL) else False,
                 OPT_RESTART_TIME: DEFAULT_RESTART_TIME,
                 OPT_RETURN_MIN: DEFAULT_RETURN_MIN,
             },

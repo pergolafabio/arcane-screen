@@ -52,7 +52,8 @@ Built and tested on a **Hikvision DS-KH9510 indoor station** (Android 10, 1024×
    - **Hikvision indoor station:** next you enter the station's admin login (the one for its web page). The integration uses it to switch ADB on. It tries once each time you press Submit, and if the station ever refuses the login it stops trying until you type it again, so a wrong password can't lock the station's admin account. Some newer firmware (for example a DS-KH9310 on 2.2.88) no longer lets the integration switch ADB on: turn it on once in the screen's own Developer options, then set up as normal.
    - **Other Android screen:** turn on network ADB on the screen yourself first, and accept the "Allow debugging" prompt on the screen the first time. Also pick this for a Hikvision station that has no web page, or whose ADB you already switch on yourself.
    - The screen needs **Android 6.0 or newer** (PiPup's minimum). Older screens, such as some first-revision Hikvision stations, get a message saying so and nothing is installed.
-4. The integration downloads PiPup from its official GitHub release, checks the file, installs it and starts it. This takes a minute or two.
+   - If you already installed PiPup yourself, select **PiPup is already installed and overlay permission is enabled (skip ADB)**. Arcane checks PiPup's HTTP state on port 7979 and accepts version 1.4.0 or newer. It does not attempt ADB setup in this mode.
+4. Otherwise, the integration downloads PiPup from its official GitHub release, checks the file, installs it and starts it. This takes a minute or two.
 5. Open the integration's **Configure** to pick what the screen shows.
 
 ## Options
@@ -78,6 +79,9 @@ Built and tested on a **Hikvision DS-KH9510 indoor station** (Android 10, 1024×
 | Restart PiPup nightly / restart time (General settings) | Optional nightly restart, enabled by default at 03:30. Skipped if a call is in progress. |
 | Automatically trim PiPup memory when needed (General settings) | Enabled by default. Android is asked to trim PiPup without restarting it when PiPup reaches 256 MB PSS or available device RAM falls to 512 MB or less. Skipped during calls and limited to once every 30 minutes. |
 | Width / height (General settings) | The screen size in pixels (default 1024 x 600). |
+| PiPup installed manually during setup | Bypasses ADB setup after checking PiPup's version and overlay permission over HTTP. APK install/reinstall, Android settings, PiPup restart, nightly restart and memory trim are unavailable. PiPup's HTTP dashboard, welcome, camera and supported wake controls continue to work. Microphone permission and the allowed Home Assistant origin must already be configured for calls or voice broadcast. |
+
+When a different screen size is configured, Arcane scales its 1024×600 design to the WebView viewport, so the page fills the PiPup window instead of remaining in the upper-left corner.
 
 Options are grouped into **Main screen** for displayed content, **General settings** for device behavior, and **Pages** for extra screens. Each menu item and form includes a short description.
 

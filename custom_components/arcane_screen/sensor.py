@@ -37,15 +37,17 @@ SCAN_INTERVAL = timedelta(minutes=5)
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     mgr = hass.data[DOMAIN][entry.entry_id]
     diagnostics = PipupDiagnosticsData(mgr)
-    add([
+    entities = [
         StatusSensor(mgr),
         PipupDiagnosticsSensor(mgr, diagnostics),
         PipupVersionSensor(mgr, diagnostics),
         *(PipupPermissionSensor(mgr, diagnostics, permission) for permission in (
             "microphone", "overlay", "audio_routing", "notifications"
         )),
-        PipupMemorySensor(mgr),
-    ])
+    ]
+    if not mgr.external_pipup:
+        entities.append(PipupMemorySensor(mgr))
+    add(entities)
 
 
 class StatusSensor(SensorEntity):
@@ -111,7 +113,7 @@ class PipupDiagnosticsData:
                 return
             self.last_attempt = now
             try:
-                self.values = await self.mgr.screen.pipup_diagnostics()
+                self.values = await self.mgr.screen.pipup_diagnostics(external=self.mgr.external_pipup)
             except ScreenError:
                 self.values = {"state": "unavailable"}
             self.last_checked = dt_util.utcnow().isoformat()
