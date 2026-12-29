@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.10 (2026-12-29)
+
+- Vacuum entities on the screen now open vacuum controls instead of trying to toggle the entity. The popup provides the actions and fan-speed selector supported by that vacuum.
+
 ## 2026.12.9 (2026-12-29)
 
 - Updated the bundled, checksum-verified PiPup APK from `1.4.0-beta.1` to stable upstream `1.4.0`. It has the same tested launcher and sound-only APIs.

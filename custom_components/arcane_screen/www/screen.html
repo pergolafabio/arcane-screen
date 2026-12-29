@@ -324,6 +324,14 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
 .lightcolor { height: 46px; border: 0; border-radius: 13px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); }
 .lightcolor.selected { box-shadow: inset 0 0 0 3px #fff, 0 0 0 2px rgba(255,255,255,.5); transform: scale(.92); }
 .lightmsg { min-height: 18px; font-size: 13px; font-weight: 600; color: var(--mut); }
+.vacuumctl { display: grid; gap: 14px; padding: 6px 2px 2px; }
+.vacuumstate { color: var(--mut); font-size: 16px; text-align: center; text-transform: capitalize; }
+.vacuumactions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vacuumaction { min-height: 56px; padding: 8px; border: 0; border-radius: 16px; color: var(--fg); background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28); font: inherit; font-size: 15px; font-weight: 600; }
+.vacuumaction.primary { color: #17213a; background: linear-gradient(135deg, #9ee0ff, #55aef2); box-shadow: none; }
+.vacuumaction:disabled { opacity: .38; }
+.vacuumfan { display: grid; gap: 7px; color: var(--mut); font-size: 14px; font-weight: 600; }
+.vacuumfan select { width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; color: var(--fg); background: rgba(255,255,255,.14); font: inherit; font-size: 15px; }
 .hidden { display: none !important; }
 
 /* ---------- round buttons: wallpaper picker, exit ---------- */
@@ -1325,11 +1333,24 @@ function openLightControls(b) {
   popChip = -1;
   openPop('light');
 }
+function openVacuumControls(b) {
+  if (!b || !CUR) return;
+  var index = +b.getAttribute('data-btn'), pageIndex = b.hasAttribute('data-p') ? +b.getAttribute('data-p') : -1;
+  var list = pageIndex >= 0 ? ((CUR.pages || [])[pageIndex] || {}).buttons : CUR.buttons;
+  popVacuum = (list || [])[index] || null;
+  if (!popVacuum) return;
+  popVacuum.i = index;
+  popPage = pageIndex;
+  popChip = -1;
+  openPop('vacuum');
+}
 function btnTap(b) {
   if (b.classList.contains('busy') || !ACT) return;
   var isHeld = heldButton === b;
   var isScript = b.getAttribute('data-domain') === 'script';
+  var isVacuum = b.getAttribute('data-domain') === 'vacuum';
   heldButton = null;
+  if (isVacuum) { openVacuumControls(b); return; }
   if (isHeld && b.getAttribute('data-domain') === 'light') { openLightControls(b); return; }
   b.classList.add('busy');
   if (isScript) {
@@ -1350,7 +1371,7 @@ function btnTap(b) {
 }
 
 // ---------- popouts ----------
-var popTimer = null, popChip = -1, popPage = -1, popLight = null;
+var popTimer = null, popChip = -1, popPage = -1, popLight = null, popVacuum = null;
 function popHead(title) { return '<div class="ph"><div class="lab">' + esc(title) + '</div><div class="x">Tap to close</div></div>'; }
 var POPS = {
   hours: function (d) {
@@ -1415,6 +1436,29 @@ var POPS = {
     }
     return out + '<div class="lightmsg" id="lightMsg"></div></div>';
   },
+  vacuum: function () {
+    var v = popVacuum || {}, actions = v.vacuum_actions || [];
+    var state = String(v.vacuum_state || '');
+    var out = popHead(v.name || 'VACUUM') + '<div class="vacuumctl"><div class="vacuumstate">' + esc(state.replace(/_/g, ' ')) +
+      (v.battery_level != null ? ' · ' + esc(v.battery_level) + '%' : '') + '</div><div class="vacuumactions">';
+    actions.forEach(function (action, i) {
+      var disabled = (action.a === 'start' && ['cleaning', 'on', 'unknown', 'unavailable'].indexOf(state) >= 0) ||
+        (action.a === 'pause' && ['docked', 'idle', 'paused', 'unknown', 'unavailable'].indexOf(state) >= 0) ||
+        (action.a === 'stop_vacuum' && ['docked', 'off', 'idle', 'unknown', 'unavailable'].indexOf(state) >= 0) ||
+        (action.a === 'return_home' && ['returning', 'unknown', 'unavailable'].indexOf(state) >= 0) ||
+        (['locate', 'clean_spot', 'fan_speed'].indexOf(action.a) >= 0 && ['unknown', 'unavailable'].indexOf(state) >= 0);
+      out += '<button type="button" class="vacuumaction' + (i === 0 && action.a !== 'fan_speed' ? ' primary' : '') + '" data-vacuum-action="' +
+        esc(action.a) + '"' + (disabled ? ' disabled' : '') + '>' + esc(action.label) + '</button>';
+    });
+    out += '</div>';
+    var speeds = v.fan_speed_list || [];
+    if (speeds.length) {
+      out += '<label class="vacuumfan">Fan speed<select data-vacuum-speed>' + speeds.map(function (speed) {
+        return '<option value="' + esc(speed) + '"' + (speed === v.fan_speed ? ' selected' : '') + '>' + esc(speed) + '</option>';
+      }).join('') + '</select></label>';
+    }
+    return out + '<div class="lightmsg" id="vacuumMsg"></div></div>';
+  },
   walls: function () {
     return popHead('BACKGROUND') + '<div class="walls">' +
       '<div class="wt' + (WALL_MODE === 'auto' ? ' on' : '') + '" data-wall="auto"><i class="auto">' + svg('sun', 30) + '</i>Change daily</div>' +
@@ -1450,7 +1494,7 @@ function openPop(kind) {
   if (card.animate) card.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   clearTimeout(popTimer); popTimer = setTimeout(closePop, 30000);
 }
-function closePop() { clearTimeout(popTimer); popWarm = null; popChip = -1; popPage = -1; popLight = null; var c = el('pop').classList; c.add('hidden'); c.remove('warm'); }
+function closePop() { clearTimeout(popTimer); popWarm = null; popChip = -1; popPage = -1; popLight = null; popVacuum = null; var c = el('pop').classList; c.add('hidden'); c.remove('warm'); }
 var popY = 0, popDrag = null, popDragAt = 0;
 function popMin() { return Math.min(0, el('popScroll').clientHeight - el('popBody').offsetHeight); }
 function popSet(y, ms) { var b = el('popBody'); b.style.transition = ms ? 'transform ' + ms + 'ms cubic-bezier(.2, .8, .2, 1)' : 'none'; b.style.transform = y ? 'translate3d(0,' + y.toFixed(1) + 'px,0)' : 'none'; popY = y; }
@@ -1522,6 +1566,21 @@ function queueLightControl(input) {
   clearTimeout(lightInputTimer);
   lightInputTimer = setTimeout(function () { sendLightControl(input); }, 180);
 }
+function sendVacuumAction(action, speed) {
+  if (!popVacuum || !ACT) return;
+  var msg = el('vacuumMsg');
+  if (msg) msg.textContent = 'Sending…';
+  var body = { kind: 'vacuum', i: popVacuum.i, a: action };
+  if (speed != null) body.speed = speed;
+  if (popPage >= 0) body.p = popPage;
+  send(body).then(function () {
+    if (msg) msg.textContent = 'Sent';
+    popTimer = setTimeout(closePop, 2500);
+  }).catch(function () {
+    if (msg) msg.textContent = 'Could not reach Home Assistant';
+    popTimer = setTimeout(closePop, 30000);
+  });
+}
 el('root').addEventListener('input', function (e) {
   var input = e.target.closest('[data-light-control]');
   if (!input || !popOpen()) return;
@@ -1531,6 +1590,8 @@ el('root').addEventListener('input', function (e) {
   if (input.getAttribute('data-light-control') !== 'color') queueLightControl(input);
 });
 el('root').addEventListener('change', function (e) {
+  var fan = e.target.closest('[data-vacuum-speed]');
+  if (fan && popOpen()) { sendVacuumAction('fan_speed', fan.value); return; }
   var input = e.target.closest('[data-light-control]');
   if (input && popOpen()) { clearTimeout(lightInputTimer); sendLightControl(input); }
 });
@@ -1599,12 +1660,14 @@ el('root').addEventListener('click', function (e) {
   if (popOpen()) {
     if (Date.now() - popDragAt < 400) return;
     if (t.closest('[data-light-control]')) { clearTimeout(popTimer); popTimer = setTimeout(closePop, 30000); return; }
-    var b = t.closest('.act'), w = t.closest('[data-wall]');
+    if (t.closest('[data-vacuum-speed]')) { clearTimeout(popTimer); popTimer = setTimeout(closePop, 30000); return; }
+    var va = t.closest('[data-vacuum-action]'), b = t.closest('.act'), w = t.closest('[data-wall]');
     if (w) {
       chooseWall(w.getAttribute('data-wall'));
       Array.prototype.forEach.call(document.querySelectorAll('.wt'), function (x) { x.classList.toggle('on', x === w); });
       clearTimeout(popTimer); popTimer = setTimeout(closePop, 30000);
-    } else if (b) popAction(b); else closePop();
+    } else if (va) sendVacuumAction(va.getAttribute('data-vacuum-action'));
+    else if (b) popAction(b); else closePop();
     return;
   }
   if (t.closest('[data-back]')) { closePage(); return; }

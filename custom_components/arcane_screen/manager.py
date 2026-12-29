@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
 
+from homeassistant.components.vacuum import VacuumEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, State, callback
@@ -1114,6 +1115,26 @@ class ScreenManager:
                 return False
             await self.hass.services.async_call("light", "turn_on", data, blocking=False)
             return True
+        if kind == "vacuum" and 0 <= i < len(buttons):
+            item = buttons[i]
+            eid = item["entity_id"]
+            st = self.hass.states.get(eid)
+            if eid.split(".")[0] != "vacuum" or st is None:
+                return False
+            action = body.get("a")
+            allowed = {control["a"] for control in vacuum_actions_for(st)}
+            if action not in allowed:
+                return False
+            if action == "fan_speed":
+                speed = body.get("speed")
+                if speed not in (st.attributes.get("fan_speed_list") or []):
+                    return False
+                await self.hass.services.async_call(
+                    "vacuum", "set_fan_speed", {"entity_id": eid, "fan_speed": speed}, blocking=False
+                )
+            else:
+                await call_action(self.hass, eid, action)
+            return True
         if kind == "chip" and 0 <= i < len(chips):
             item = chips[i]
             eid = item["entity_id"]
@@ -1127,6 +1148,9 @@ class ScreenManager:
             domain = eid.split(".")[0]
             if domain in PRESS_DOMAINS:
                 act = "press"
+            elif domain == "vacuum":
+                # Vacuum controls are selected in the screen's action popup, not toggled.
+                return False
             elif domain == "cover":
                 st = self.hass.states.get(eid)
                 act = "close" if st and st.state in ("open", "opening") else "open"
@@ -1256,6 +1280,8 @@ def actions_for(st: State | None, eid: str, entrances: bool = False) -> list[dic
     s = st.state
     if domain == "media_player":
         return [{"a": "playpause", "label": "Pause" if s == "playing" else "Play"}]
+    if domain == "vacuum":
+        return [action for action in vacuum_actions_for(st) if action["a"] != "fan_speed"]
     if domain in TOGGLE_DOMAINS:
         return [{"a": "off", "label": "Turn off"}] if s not in ("off",) else [{"a": "on", "label": "Turn on"}]
     if domain == COVER_DOMAIN:
@@ -1275,7 +1301,48 @@ SERVICES = {
     "close": "close_cover",
     "stop": "stop_cover",
     "playpause": "media_play_pause",
+    "start_pause": "start_pause",
+    "start": "start",
+    "pause": "pause",
+    "stop_vacuum": "stop",
+    "return_home": "return_to_base",
+    "locate": "locate",
+    "clean_spot": "clean_spot",
 }
+
+
+def vacuum_actions_for(st: State) -> list[dict[str, str]]:
+    """Return the controls this vacuum advertises to Home Assistant."""
+    try:
+        features = int(st.attributes.get("supported_features", 0))
+    except (TypeError, ValueError):
+        features = 0
+
+    def supports(feature: VacuumEntityFeature) -> bool:
+        return bool(features & int(feature))
+
+    actions: list[dict[str, str]] = []
+    state = st.state
+    cleaning = state in ("cleaning", "on")
+    if supports(VacuumEntityFeature.START) or supports(VacuumEntityFeature.PAUSE):
+        if cleaning and supports(VacuumEntityFeature.PAUSE):
+            actions.append({"a": "pause", "label": "Pause"})
+        elif supports(VacuumEntityFeature.START):
+            actions.append({"a": "start", "label": "Start"})
+        else:
+            # Older vacuum integrations expose one combined start/pause command.
+            actions.append({"a": "start_pause", "label": "Start / pause"})
+    if supports(VacuumEntityFeature.STOP):
+        actions.append({"a": "stop_vacuum", "label": "Stop"})
+    if supports(VacuumEntityFeature.RETURN_HOME):
+        actions.append({"a": "return_home", "label": "Return home"})
+    if supports(VacuumEntityFeature.LOCATE):
+        actions.append({"a": "locate", "label": "Locate"})
+    if supports(VacuumEntityFeature.CLEAN_SPOT):
+        actions.append({"a": "clean_spot", "label": "Clean spot"})
+    if supports(VacuumEntityFeature.FAN_SPEED) and st.attributes.get("fan_speed_list"):
+        actions.append({"a": "fan_speed", "label": "Fan speed"})
+    return actions
 
 
 async def call_action(hass: HomeAssistant, eid: str, act: str, data: dict[str, Any] | None = None) -> None:
@@ -1285,6 +1352,8 @@ async def call_action(hass: HomeAssistant, eid: str, act: str, data: dict[str, A
     elif act == "press":
         svc = {"script": "turn_on", "scene": "turn_on", "button": "press", "input_button": "press"}[domain]
         await hass.services.async_call(domain, svc, data or {"entity_id": eid}, blocking=False)
+    elif domain == "vacuum":
+        await hass.services.async_call("vacuum", SERVICES[act], data or {"entity_id": eid}, blocking=False)
     else:
         await hass.services.async_call(domain, SERVICES[act], data or {"entity_id": eid}, blocking=False)
 
@@ -1381,11 +1450,19 @@ def button_for(st: State | None, eid: str, i: int, name_override: str = "", icon
         # Its HA state is shared, so reflecting it here would light every copy at once.
         "on": domain != "script" and bool(st and st.state == "on"),
         "domain": domain,
-        "icon": icon_override or ("bulb" if domain == "light" else "fan" if domain == "fan" else "play" if domain in PRESS_DOMAINS else "power"),
+        "icon": icon_override or (
+            "bulb" if domain == "light" else "fan" if domain == "fan"
+            else "vacuum" if domain == "vacuum" else "play" if domain in PRESS_DOMAINS else "power"
+        ),
         "brightness": attrs.get("brightness"),
         "supported_color_modes": list(attrs.get("supported_color_modes") or []),
         "color_temp_kelvin": attrs.get("color_temp_kelvin"),
         "min_color_temp_kelvin": attrs.get("min_color_temp_kelvin"),
         "max_color_temp_kelvin": attrs.get("max_color_temp_kelvin"),
         "rgb_color": list(attrs["rgb_color"]) if isinstance(attrs.get("rgb_color"), (list, tuple)) else None,
+        "vacuum_state": st.state if domain == "vacuum" and st else None,
+        "vacuum_actions": vacuum_actions_for(st) if domain == "vacuum" and st else [],
+        "fan_speed": attrs.get("fan_speed") if domain == "vacuum" else None,
+        "fan_speed_list": list(attrs.get("fan_speed_list") or []) if domain == "vacuum" else [],
+        "battery_level": attrs.get("battery_level") if domain == "vacuum" else None,
     }
