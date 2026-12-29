@@ -237,28 +237,31 @@ class ArcaneScreenOptions(OptionsFlow):
         return pages
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        menu_options = ["main", "pages", "general"]
-        if self.config_entry.options.get(OPT_CHIPS) or any(
-            isinstance(item, dict) and item.get("scope") == "main_chip"
-            for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []
-        ):
-            menu_options.append("chip_display")
+        menu_options = ["main", "pages"]
+        if self._button_targets("main"):
+            menu_options.append("button_display_main")
+        if self._button_targets("pages"):
+            menu_options.append("button_display_pages")
         if any(page.get("tiles") for page in self._pages()) or any(
             isinstance(item, dict) and item.get("scope") == "page_tile"
             for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []
         ):
             menu_options.append("tile_display")
-        if self._button_targets():
-            menu_options.append("button_display")
-        menu_options.extend(["add_script", "script_data_ui"])
-        if self._reorder_sections():
-            menu_options.append("reorder_items")
         if self._pages():
             menu_options.append("page_layout")
+        if self._reorder_sections():
+            menu_options.append("reorder_items")
+        menu_options.extend(["general", "copy_config", "scripts"])
+        return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    async def async_step_scripts(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Group the add, edit and remove script occurrence tools."""
+        menu_options = ["add_script"]
+        if self._script_targets():
+            menu_options.append("script_data_ui")
         if any(isinstance(item, dict) and item.get("id") for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []):
             menu_options.append("remove_script")
-        menu_options.append("copy_config")
-        return self.async_show_menu(step_id="init", menu_options=menu_options)
+        return self.async_show_menu(step_id="scripts", menu_options=menu_options)
 
     def _script_targets(self) -> list[dict[str, Any]]:
         """Return every configured script occurrence, including duplicates."""
@@ -726,44 +729,65 @@ class ArcaneScreenOptions(OptionsFlow):
             description_placeholders={"item_type": "buttons" if is_buttons else "entities"},
         )
 
-    def _button_targets(self) -> list[selector.SelectOptionDict]:
+    def _button_targets(self, scope_filter: str | None = None) -> list[selector.SelectOptionDict]:
         targets: list[selector.SelectOptionDict] = []
-        for i, entity_id in enumerate(self.config_entry.options.get(OPT_BUTTONS, []) or []):
-            state = self.hass.states.get(entity_id)
-            label = state.name if state else entity_id
-            targets.append(selector.SelectOptionDict(value=f"main:{i}", label=f"Main · {i + 1}. {label}"))
-        for page_i, page in enumerate(self._pages()):
-            for button_i, entity_id in enumerate(page.get("buttons", []) or []):
+        if scope_filter in (None, "main"):
+            for i, entity_id in enumerate(self.config_entry.options.get(OPT_BUTTONS, []) or []):
                 state = self.hass.states.get(entity_id)
                 label = state.name if state else entity_id
-                targets.append(selector.SelectOptionDict(
-                    value=f"page:{page_i}:{button_i}",
-                    label=f"{page.get('name') or 'Page'} · {button_i + 1}. {label}",
-                ))
-        extra_counts: dict[str, int] = {}
+                targets.append(selector.SelectOptionDict(value=f"main:{i}", label=f"Main · {i + 1}. {label}"))
+            chip_names = self.config_entry.options.get(OPT_CHIP_NAMES, []) or []
+            for i, entity_id in enumerate(self.config_entry.options.get(OPT_CHIPS, []) or []):
+                state = self.hass.states.get(entity_id)
+                label = chip_names[i] if i < len(chip_names) and chip_names[i] else state.name if state else entity_id
+                targets.append(selector.SelectOptionDict(value=f"chip:{i}", label=f"Chips · {i + 1}. {label}"))
+        if scope_filter in (None, "pages"):
+            for page_i, page in enumerate(self._pages()):
+                for button_i, entity_id in enumerate(page.get("buttons", []) or []):
+                    state = self.hass.states.get(entity_id)
+                    label = state.name if state else entity_id
+                    targets.append(selector.SelectOptionDict(
+                        value=f"page:{page_i}:{button_i}",
+                        label=f"{page.get('name') or 'Page'} · {button_i + 1}. {label}",
+                    ))
+        extra_counts: dict[tuple[str, str], int] = {}
         for item in self.config_entry.options.get(OPT_SCRIPT_INSTANCES, []) or []:
-            if isinstance(item, dict) and item.get("scope") in {"main_button", "page_button"}:
+            if isinstance(item, dict) and item.get("scope") in {"main_button", "page_button", "main_chip"}:
+                is_main = item["scope"] in {"main_button", "main_chip"}
+                if (scope_filter == "main" and not is_main) or (scope_filter == "pages" and is_main):
+                    continue
                 state = self.hass.states.get(item.get("entity_id"))
                 default_name = state.name if state else str(item.get("entity_id") or "Script")
                 entity_id = str(item.get("entity_id") or "")
-                extra_counts[entity_id] = extra_counts.get(entity_id, 0) + 1
-                location = "Main" if item["scope"] == "main_button" else "Page button"
+                occurrence_key = (str(item["scope"]), entity_id)
+                extra_counts[occurrence_key] = extra_counts.get(occurrence_key, 0) + 1
+                location = "Chips" if item["scope"] == "main_chip" else "Main" if is_main else "Page button"
                 if item.get("page_id"):
                     page = next((p for p in self._pages() if str(p.get("id")) == str(item["page_id"])), {})
                     location = str(page.get("name") or location)
                 targets.append(selector.SelectOptionDict(
                     value=f"instance:{item.get('id')}",
-                    label=f"{location} · {item.get('name') or default_name} · extra {extra_counts[entity_id]}"
+                    label=f"{location} · {item.get('name') or default_name} · extra {extra_counts[occurrence_key]}"
                 ))
         return targets
 
-    async def async_step_button_display(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        targets = self._button_targets()
+    async def async_step_button_display_main(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self.async_step_button_display(user_input, scope_filter="main")
+
+    async def async_step_button_display_pages(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self.async_step_button_display(user_input, scope_filter="pages")
+
+    async def async_step_button_display(
+        self, user_input: dict[str, Any] | None = None, *, scope_filter: str | None = None
+    ) -> ConfigFlowResult:
+        targets = self._button_targets(scope_filter)
         if user_input is not None:
             try:
                 parts = user_input["button"].split(":")
                 if parts[0] == "main" and len(parts) == 2:
                     self._button_target = ("main", 0, int(parts[1]))
+                elif parts[0] == "chip" and len(parts) == 2:
+                    self._button_target = ("chip", 0, int(parts[1]))
                 elif parts[0] == "page" and len(parts) == 3:
                     self._button_target = ("page", int(parts[1]), int(parts[2]))
                 elif parts[0] == "instance" and len(parts) == 2:
@@ -794,12 +818,19 @@ class ArcaneScreenOptions(OptionsFlow):
             state = self.hass.states.get(instance.get("entity_id"))
             button_label = state.name if state else str(instance.get("entity_id"))
             current_name, current_icon = str(instance.get("name") or ""), str(instance.get("icon") or "")
-        elif scope == "main":
+        elif scope in {"main", "chip"}:
             buttons = list(options.get(OPT_BUTTONS, []) or [])
-            names = list(options.get(OPT_BUTTON_NAMES, []) or [])
-            icons = list(options.get(OPT_BUTTON_ICONS, []) or [])
-            if button_i >= len(buttons):
-                return await self.async_step_button_display()
+            if scope == "main":
+                names = list(options.get(OPT_BUTTON_NAMES, []) or [])
+                icons = list(options.get(OPT_BUTTON_ICONS, []) or [])
+                if button_i >= len(buttons):
+                    return await self.async_step_button_display()
+            else:
+                buttons = list(options.get(OPT_CHIPS, []) or [])
+                names = list(options.get(OPT_CHIP_NAMES, []) or [])
+                icons = list(options.get(OPT_CHIP_ICONS, []) or [])
+                if button_i >= len(buttons):
+                    return await self.async_step_button_display(scope_filter="main")
         else:
             pages = self._pages()
             if page_i >= len(pages) or button_i >= len(pages[page_i].get("buttons", []) or []):
@@ -807,7 +838,7 @@ class ArcaneScreenOptions(OptionsFlow):
             names = list(pages[page_i].get("button_names", []) or [])
             icons = list(pages[page_i].get("button_icons", []) or [])
         if scope != "instance":
-            entity_id = buttons[button_i] if scope == "main" else pages[page_i]["buttons"][button_i]
+            entity_id = buttons[button_i] if scope in {"main", "chip"} else pages[page_i]["buttons"][button_i]
             state = self.hass.states.get(entity_id)
             button_label = state.name if state else entity_id
             current_name = names[button_i] if button_i < len(names) else ""
@@ -827,6 +858,9 @@ class ArcaneScreenOptions(OptionsFlow):
             if scope == "main":
                 options[OPT_BUTTON_NAMES] = names
                 options[OPT_BUTTON_ICONS] = icons
+            elif scope == "chip":
+                options[OPT_CHIP_NAMES] = names
+                options[OPT_CHIP_ICONS] = icons
             elif scope == "page":
                 pages[page_i]["button_names"] = names
                 pages[page_i]["button_icons"] = icons

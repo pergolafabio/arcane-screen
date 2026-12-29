@@ -153,6 +153,32 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
 .camgrid.zoom .camtile.zoomed { border-radius: 16px; }
 #energyPage { position: absolute; inset: 0; z-index: 19; box-sizing: border-box; padding: 28px 42px; display: flex; flex-direction: column; gap: 12px;
               background-color: var(--base); background-image: linear-gradient(var(--veil), var(--veil)), var(--wall); background-size: 1024px 600px; touch-action: pan-y; }
+.weatherPage { position: absolute; inset: 0; z-index: 20; box-sizing: border-box; padding: 28px 42px; display: flex; flex-direction: column; gap: 12px;
+               background-color: var(--base); background-image: linear-gradient(var(--veil), var(--veil)), var(--wall); background-size: 1024px 600px; }
+.weatherHead { display: flex; align-items: center; gap: 14px; height: 46px; flex: none; }
+.weatherHead b { flex: 1; font-size: 28px; }
+.weatherBody { flex: 1; min-height: 0; display: grid; grid-template-rows: 118px 112px minmax(0,1fr); gap: 10px; }
+.weatherCard { box-sizing: border-box; padding: 12px 16px; border-radius: 18px; min-height: 0; }
+.weatherNow { display: flex; align-items: center; gap: 16px; }
+.weatherNowIcon { width: 72px; flex: none; display: flex; justify-content: center; }
+.weatherNowTemp { font-size: 42px; font-weight: 700; white-space: nowrap; }
+.weatherNowText { min-width: 0; flex: 1; }
+.weatherNowText b { display: block; font-size: 20px; margin-bottom: 5px; }
+.weatherNowText span { display: block; color: var(--mut); font-size: 14px; }
+.weatherDetailTitle { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.weatherHours { display: flex; gap: 8px; overflow: hidden; }
+.weatherHour { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; }
+.weatherHour span { color: var(--mut); font-size: 11px; }
+.weatherHour b { font-size: 14px; }
+.weatherDays { display: grid; grid-template-rows: auto repeat(7,minmax(0,1fr)); }
+.weatherDay { display: grid; grid-template-columns: 110px 34px minmax(90px,1fr) 80px 105px; align-items: center; gap: 10px; border-top: 1px solid rgba(255,255,255,.1); font-size: 14px; }
+.weatherDay:first-of-type { border-top: 0; }
+.weatherDayName { font-weight: 600; }
+.weatherDayCond { color: var(--mut); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.weatherDayTemps { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.weatherDayTemps span { color: var(--mut); margin-right: 8px; }
+.weatherDayRain { color: var(--mut); text-align: right; white-space: nowrap; }
+.weatherEmpty { align-self: center; justify-self: center; max-width: 600px; text-align: center; color: var(--mut); font-size: 20px; line-height: 1.5; }
 .energyhead { display: flex; align-items: center; gap: 14px; height: 46px; flex: none; }
 .energyhead b { flex: 1; font-size: 28px; }
 .energyupdated { color: var(--mut); font-size: 14px; }
@@ -402,6 +428,7 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
     <div class="wx">
       <div id="btns">
         <div class="rb glass pill" data-pop="walls"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15-4.5-4.5L7 20"/></svg></div>
+        <div class="rb glass pill hidden" id="weatherOpen" aria-label="Open weather forecast"></div>
         <div class="rb glass pill hidden" id="cameraOpen" aria-label="Open cameras"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h-4L8 8H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="14" r="3"/></svg></div>
         <div class="rb glass pill hidden" id="energyOpen" aria-label="Open Energy dashboard"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg></div>
         <div class="rb glass pill hidden" id="broadcastOpen" aria-label="Voice broadcast"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></div>
@@ -458,6 +485,13 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
       <span class="energyupdated" id="energyUpdated"></span>
     </div>
     <div class="energybody" id="energyBody"></div>
+  </div>
+  <div id="weatherPage" class="weatherPage hidden">
+    <div class="weatherHead">
+      <div class="rb glass pill" data-weather-action="close" aria-label="Close weather forecast"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+      <b>Weather forecast</b><span class="energyupdated" id="weatherUpdated"></span>
+    </div>
+    <div class="weatherBody" id="weatherBody"></div>
   </div>
   <div id="broadcast" class="hidden">
     <div class="glass" id="broadcastCard">
@@ -840,7 +874,7 @@ function renderCameraPage() {
 }
 function openCameraPage() {
   if (!CUR || !CUR.cameras || !CUR.cameras.length) return;
-  closePop(); closePage(); closeEnergyPage(); CAMERA_PAGE = 0; CAMERA_ZOOM = -1;
+  closePop(); closePage(); closeEnergyPage(); closeWeatherPage(); CAMERA_PAGE = 0; CAMERA_ZOOM = -1;
   el('cameraPage').classList.remove('hidden');
   renderCameraPage();
   glassify();
@@ -861,6 +895,44 @@ function energyValue(value, unit) {
   var amount = Math.abs(+value) < 10 ? (+value).toFixed(2) : (+value).toFixed(1);
   return amount + (unit ? ' ' + esc(unit) : '');
 }
+function weatherValue(value, unit) { return value == null || !isFinite(+value) ? '—' : r0(value) + esc(unit || ''); }
+function renderWeatherPage() {
+  var d = CUR || {}, now = d.now, unit = d.unit || '°', body = el('weatherBody');
+  if (!now) {
+    body.innerHTML = '<div class="weatherEmpty">Weather data is currently unavailable. Check the configured weather entity in Home Assistant.</div>';
+    return;
+  }
+  var kind = iconFor(now.cond), today = d.today || {}, hourly = (d.hourly || []).slice(0, 7), daily = (d.daily || []).slice(0, 7);
+  var currentDetails = [
+    now.hum == null ? '' : 'Humidity ' + r0(now.hum) + '%',
+    now.wind == null ? '' : 'Wind ' + r0(now.wind) + ' ' + (now.wind_unit || ''),
+    today.chance == null ? '' : 'Rain chance today ' + r0(today.chance) + '%'
+  ].filter(Boolean).join('  ·  ');
+  var hoursHtml = hourly.length ? hourly.map(function (h, i) {
+    return '<div class="weatherHour"><span>' + (i === 0 ? 'Now' : hourLabel(h.t)) + '</span>' + svg(iconFor(h.cond), 24) +
+      '<b>' + weatherValue(h.temp, unit) + '</b>' + (h.chance == null ? '' : '<span>' + r0(h.chance) + '% rain</span>') + '</div>';
+  }).join('') : '<span class="weatherDayCond">No hourly forecast available</span>';
+  var daysHtml = daily.length ? daily.map(function (day) {
+    var dayKind = iconFor(day.cond);
+    return '<div class="weatherDay"><span class="weatherDayName">' + esc(dayName(day.d)) + '</span>' + svg(dayKind, 24) +
+      '<span class="weatherDayCond">' + esc(LABELS[dayKind] || day.cond || 'Forecast') + '</span>' +
+      '<span class="weatherDayTemps"><span>' + weatherValue(day.low, unit) + '</span><b>' + weatherValue(day.high, unit) + '</b></span>' +
+      '<span class="weatherDayRain">' + (day.chance == null ? '' : r0(day.chance) + '% rain') + '</span></div>';
+  }).join('') : '<div class="weatherEmpty">This weather entity does not provide a daily forecast.</div>';
+  body.innerHTML = '<div class="glass weatherCard weatherNow"><div class="weatherNowIcon">' + svg(kind, 54) + '</div><div class="weatherNowTemp">' + weatherValue(now.temp, unit) + '</div>' +
+    '<div class="weatherNowText"><b>' + esc(LABELS[kind] || now.cond || 'Current weather') + '</b><span>' + esc(currentDetails || 'Current conditions') + '</span>' +
+    '<span>' + (today.low == null && today.high == null ? '' : 'Today: low ' + weatherValue(today.low, unit) + ' · high ' + weatherValue(today.high, unit)) + '</span></div></div>' +
+    '<div class="glass weatherCard"><div class="weatherDetailTitle">Next hours</div><div class="weatherHours">' + hoursHtml + '</div></div>' +
+    '<div class="glass weatherCard weatherDays"><div class="weatherDetailTitle">Daily forecast</div>' + daysHtml + '</div>';
+  glassify();
+}
+function openWeatherPage() {
+  if (!CUR || !(CUR.weather_configured || CUR.now)) return;
+  closePop(); closePage(); closeCameraPage(); closeEnergyPage();
+  el('weatherPage').classList.remove('hidden');
+  renderWeatherPage();
+}
+function closeWeatherPage() { if (el('weatherPage')) el('weatherPage').classList.add('hidden'); }
 var ENERGY_PAGE = 0;
 function energyTotal(items, kinds) {
   var total = 0, found = false;
@@ -997,7 +1069,7 @@ function renderEnergyPage() {
 }
 function openEnergyPage() {
   if (!CUR || !CUR.energy) return;
-  closePop(); closePage(); closeCameraPage();
+  closePop(); closePage(); closeCameraPage(); closeWeatherPage();
   el('energyPage').classList.remove('hidden');
   renderEnergyPage();
 }
@@ -1690,6 +1762,8 @@ el('root').addEventListener('click', function (e) {
   var nt = t.closest('[data-note]');
   if (nt) { if (ACT) send({ kind: 'note', id: nt.getAttribute('data-note') }).catch(function () {}); return; }
   if (t.closest('#cameraOpen')) { openCameraPage(); return; }
+  if (t.closest('#weatherOpen')) { openWeatherPage(); return; }
+  if (t.closest('[data-weather-action="close"]')) { closeWeatherPage(); return; }
   if (t.closest('#energyOpen')) { openEnergyPage(); return; }
   if (t.closest('#broadcastOpen')) { openBroadcast(); return; }
   if (t.closest('#callOpen')) { openCallPicker(); return; }
@@ -1749,7 +1823,7 @@ el('energyPage').addEventListener('pointercancel', function () { energySwipe = n
 var pressed = null, coolTimer = null, holdTimer = null, suppressLightHoldClick = false, tapFx = el('tapfx');
 el('root').addEventListener('pointerdown', function (e) {
   suppressLightHoldClick = false;
-  var hit = e.target.closest('[data-btn], [data-pop], [data-note], [data-page], [data-back], [data-page-nav], [data-camera-action], [data-camera-tile], [data-energy-action], #cameraOpen, #energyOpen, #exit, #pageExit, .act, [data-wall]');
+  var hit = e.target.closest('[data-btn], [data-pop], [data-note], [data-page], [data-back], [data-page-nav], [data-camera-action], [data-camera-tile], [data-energy-action], [data-weather-action], #cameraOpen, #energyOpen, #weatherOpen, #exit, #pageExit, .act, [data-wall]');
   if (!hit) return;
   pressed = hit;
   var r = hit.getBoundingClientRect(), s = tapFx.style, cls = hit.classList;
@@ -1831,6 +1905,11 @@ function render(d) {
   if (changed('screen_title', [d.screen_id, d.screen_name, !!DEVICE_RETURN_URL])) updateScreenTitle(d);
   applyPhase(d);
   var touched = false;
+  if (changed('weather_button', [d.weather_configured, d.now && d.now.cond])) {
+    el('weatherOpen').classList.toggle('hidden', !(d.weather_configured || d.now));
+    el('weatherOpen').innerHTML = svg(d.now ? iconFor(d.now.cond) : 'cloud', 22);
+  }
+  if (changed('weather_detail', [d.now, d.today, d.hourly, d.daily]) && !el('weatherPage').classList.contains('hidden')) renderWeatherPage();
   if (changed('clock', d.clock24)) { tick.last = null; tick(); }
   if (changed('events', [d.events, d.events_more, new Date().toDateString()])) { renderEvents(d.events, d.events_more); touched = true; }
   if (changed('now', [d.now, d.today, d.clock24])) {
@@ -1881,6 +1960,7 @@ function render(d) {
     if (!d.energy) closeEnergyPage();
     else if (!el('energyPage').classList.contains('hidden')) renderEnergyPage();
   }
+  if (!(d.weather_configured || d.now)) closeWeatherPage();
   if (changed('broadcast_targets', d.broadcast_targets)) {
     var hasOtherScreens = !!(d.broadcast_targets && d.broadcast_targets.length);
     el('broadcastOpen').classList.toggle('hidden', !hasOtherScreens);
@@ -1918,7 +1998,7 @@ function deviceSwipeAllowed(target) {
       el('cameraPage').classList.contains('hidden') && el('energyPage').classList.contains('hidden') &&
       el('broadcast').classList.contains('hidden') && el('callPicker').classList.contains('hidden') &&
       el('callLive').classList.contains('hidden') && el('welcome').classList.contains('hidden') &&
-      !(target && target.closest && target.closest('[data-btn], [data-pop], [data-note], [data-page], [data-back], [data-page-nav], [data-camera-action], [data-camera-tile], [data-energy-action], #cameraOpen, #energyOpen, #broadcastOpen, #callOpen, #exit, #banner'));
+      !(target && target.closest && target.closest('[data-btn], [data-pop], [data-note], [data-page], [data-back], [data-page-nav], [data-camera-action], [data-camera-tile], [data-energy-action], [data-weather-action], #cameraOpen, #energyOpen, #weatherOpen, #broadcastOpen, #callOpen, #exit, #banner'));
 }
 function beginDeviceSwipe(target, x, y) {
   if (!deviceSwipeAllowed(target)) return null;

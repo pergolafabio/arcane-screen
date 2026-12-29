@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.14 (2026-12-29)
+
+- Reorganized the options menu with clearer Main screen, Pages, button, sensor, layout, reorder, general settings, and backup sections. Main screen chips now appear alongside main buttons in the same name/icon customization picker. Grouped script occurrence, variable editing, and removal actions under **Scripts**.
+- Added a weather shortcut when a weather entity is configured. It opens a full-screen view with current conditions, hourly details, and a daily forecast.
+
 ## 2026.12.13 (2026-12-29)
 
 - Fixed the PiPup setup flow's error handling when its async installation check completes after the progress form is reopened.

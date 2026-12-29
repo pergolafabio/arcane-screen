@@ -60,7 +60,7 @@ Built and tested on a **Hikvision DS-KH9510 indoor station** (Android 10, 1024×
 
 | Option | What it does |
 |---|---|
-| Weather | Any weather entity. Shows now, the next 6 hours, and the week. |
+| Weather | Any weather entity. The main screen shows current conditions and the forecast. Tap the weather icon for a full-screen view with current details, upcoming hours, and a daily forecast. |
 | Hourly weather | Optional. Some providers (for example the Australian BOM integration) keep the hourly forecast on a separate weather entity: pick it here, or the hourly row stays empty. |
 | Calendars | One or more calendars for "Up next" (next 7 days). |
 | Cameras | Optional list of camera entities. When configured, a camera button opens a page with four live camera previews at a time. Swipe or use the arrows to move between groups; tap a camera to enlarge it, then tap it again to return to the grid. |

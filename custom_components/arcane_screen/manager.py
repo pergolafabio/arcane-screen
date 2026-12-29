@@ -931,6 +931,7 @@ class ScreenManager:
         data: dict[str, Any] = {
             "v": 1,
             "phase": self._phase(),
+            "weather_configured": bool(self.opts.get(OPT_WEATHER)),
             "screen_id": self.entry.entry_id,
             "screen_name": self.entry.title,
             "screen_targets": [

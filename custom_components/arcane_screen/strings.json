@@ -42,31 +42,29 @@
     "step": {
       "init": {
         "title": "Arcane Screen options",
-        "description": "Set up the Main screen and pages, customize controls, or change device settings.",
+        "description": "Configure the main screen and pages, customize their controls, and manage device settings and backups.",
         "menu_options": {
-          "main": "Main screen content",
-          "general": "General device settings",
-          "pages": "Pages and page content",
-          "add_script": "Add a script occurrence",
-          "remove_script": "Remove a script occurrence",
-          "button_display": "Customize button names and icons",
-          "chip_display": "Customize Main screen chips",
-          "tile_display": "Customize page entities and sensors",
-          "script_data_ui": "Edit script variables",
-          "reorder_items": "Reorder items",
-          "page_layout": "Customize page rows and headers",
-          "copy_config": "Export / import configuration"
+          "main": "Configure Main Screen",
+          "pages": "Configure Pages",
+          "button_display_main": "Customize Buttons Main Screen",
+          "button_display_pages": "Customize Buttons On Pages",
+          "tile_display": "Customize Sensors On Pages",
+          "page_layout": "Edit Columns And Headers On Pages",
+          "reorder_items": "Reorder Items",
+          "general": "General Settings",
+          "copy_config": "Backup Settings",
+          "scripts": "Scripts"
         }
       },
       "pages": {
-        "title": "Pages",
+        "title": "Configure Pages",
         "description": "Each page is a button in a row above the chips. Tapping it opens a clean screen with its own buttons and entities. Pick a page to change, or add a new one (up to 8).",
         "data": {
           "page": "Page"
         }
       },
       "general": {
-        "title": "General screen settings",
+        "title": "General Settings",
         "description": "Set how the screen opens, voice and call access, clock and door controls, and PiPup maintenance. Home Assistant dashboard mode loads the dashboard path below inside PiPup; Arcane Screen mode shows the built-in dashboard.",
         "data": {
           "call_entity": "Intercom call entity (optional)",
@@ -84,14 +82,14 @@
         }
       },
       "copy_config": {
-        "title": "Export or import screen config",
+        "title": "Backup Settings",
         "description": "Export copies this screen's options as JSON. Import replaces this screen's options with the JSON from another screen.",
         "data": {"operation": "Choose export or import"}
       },
       "button_display": {
-        "title": "Choose a button",
-        "description": "Select a Main screen or page button to edit its displayed name and icon. Repeated script buttons appear as separate choices.",
-        "data": {"button": "Button"}
+        "title": "Choose a control",
+        "description": "Choose a Main screen button or chip, or a page button, to edit its displayed name and icon. Repeated script items appear as separate choices.",
+        "data": {"button": "Button or chip"}
       },
       "button_display_edit": {
         "title": "Customize button: {button}",
@@ -117,6 +115,15 @@
         "title": "Customize page tile: {tile}",
         "description": "Enter a name to replace the entity name. Clear the name to restore it. Choose Default to restore the entity's normal icon.",
         "data": {"name": "Tile name", "icon": "Tile icon"}
+      },
+      "scripts": {
+        "title": "Script settings",
+        "description": "Add another copy of a script, edit the data for a specific copy, or remove a copy from this screen.",
+        "menu_options": {
+          "add_script": "Add script occurrence",
+          "script_data_ui": "Edit script variables",
+          "remove_script": "Remove script occurrence"
+        }
       },
       "script_data_ui": {
         "title": "Edit script variables",
@@ -194,8 +201,8 @@
         }
       },
       "main": {
-        "title": "What the screen shows",
-        "description": "Choose the weather, calendar, camera and energy content for this screen, plus its main chips and big buttons. Use General settings to choose Arcane Screen or a Home Assistant dashboard and change device-wide behavior.",
+        "title": "Configure Main Screen",
+        "description": "Choose the weather, calendars, cameras, energy, chips, and big buttons shown on this screen.",
         "data": {
           "weather": "Weather",
           "weather_hourly": "Hourly weather (optional, if your provider keeps hourly on a separate entity)",
