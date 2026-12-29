@@ -146,9 +146,9 @@ class ArcaneScreenFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="hikvision", data_schema=schema, errors=errors)
 
     async def async_step_install(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if self._task is None:
-            from .device import Screen, ScreenError
+        from .device import Screen, ScreenError
 
+        if self._task is None:
             screen = Screen(
                 self.hass, self.data[CONF_HOST], self.data[CONF_ADB_PORT], self.data.get(CONF_HIK_USER), self.data.get(CONF_HIK_PASSWORD)
             )

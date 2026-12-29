@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.13 (2026-12-29)
+
+- Fixed the PiPup setup flow's error handling when its async installation check completes after the progress form is reopened.
+
 ## 2026.12.12 (2026-12-29)
 
 - Added a setup option for PiPup that is already installed. It validates PiPup's version and overlay permission over HTTP and skips ADB-based installation and maintenance.
