@@ -413,6 +413,11 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
 .n0 .whi { font-size: 56px; }
 .wnote { text-align: right; font-size: 14px; font-weight: 600; color: #8A7E70; min-height: 18px; }
 #banner.alert .ss { color: rgba(255, 255, 255, .92); }
+/* Keep the state tint layer, without per-panel wallpaper and masked edges. */
+html.lightweight .glass { background-color: rgba(15, 23, 48, .82); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+html.lightweight .glass::before, html.lightweight .glass::after { content: none; }
+html.lightweight .chip.move > .tn, html.lightweight .wst.moving i { animation: none; will-change: auto; }
+html.lightweight body, html.lightweight #banner, html.lightweight #welcome { transition: none; will-change: auto; }
 </style>
 </head>
 <body>
@@ -532,7 +537,7 @@ var HASH = new URLSearchParams(location.hash.slice(1));   // #feed=...&act=...  
 var FEED = HASH.get('feed'), ACT = HASH.get('act'), SELF_ID = Q.get('id') || 'arcane_screen';
 var DEVICE_RETURN_URL = HASH.get('device_return') || '';
 var DEVICE_RETURN_TIMER = null;
-var CUR = null;
+var CUR = null, LIGHTWEIGHT = false;
 var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -664,7 +669,11 @@ function isWall(v) { return WALL_LIST.some(function (w) { return w[0] === v; });
 function wallSaved() { var v = null; try { v = localStorage.getItem('arcaneWall'); } catch (e) {} return isWall(v) ? v : 'auto'; }
 function wallSave(v) { try { localStorage.setItem('arcaneWall', v); } catch (e) {} }
 function wallOfDay() { var d = new Date(); return WALL_LIST[Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000) % WALL_LIST.length][0]; }
-function wallFiles(w) { return ['wall-' + w + '-1.webp', 'wall-' + w + '-1-glass.webp']; }
+function wallFiles(w) {
+  var files = ['wall-' + w + '-1.webp'];
+  if (!LIGHTWEIGHT) files.push('wall-' + w + '-1-glass.webp');
+  return files;
+}
 function wallDecode(w) { return Promise.all(wallFiles(w).map(function (u) { var im = new Image(); im.src = u; return im.decode ? im.decode().catch(function () {}) : null; })); }
 function applyWall(w) {
   var h = document.documentElement;
@@ -713,7 +722,7 @@ function tick() {
   el('pgClock').textContent = clock24() ? String(h).padStart(2, '0') + ':' + m : (h % 12 || 12) + ':' + m + (h < 12 ? ' am' : ' pm');
   welClock();
   if (WALL_MODE === 'auto' && !WALL_FORCED && wallNow() !== WALL) { var w = wallNow(); wallDecode(w).then(function () { applyWall(w); }); }
-  glassify();
+  if (!LIGHTWEIGHT && (CUR || !FEED)) glassify();
 }
 
 // ---------- calendar ----------
@@ -882,6 +891,7 @@ function openCameraPage() {
 }
 function closeCameraPage() {
   CAMERA_GEN++; CAMERA_PAGE = -1; CAMERA_ZOOM = -1;
+  if (LIGHTWEIGHT) el('camGrid').innerHTML = '';
   if (el('cameraPage')) el('cameraPage').classList.add('hidden');
 }
 function moveCameraPage(delta) {
@@ -1871,16 +1881,19 @@ function showBanner(b) {
 function hideBanner() { clearTimeout(bannerTimer); el('banner').classList.remove('up'); }
 
 // ---------- baked glass: line each panel's frosted copy up with the wallpaper ----------
-function glassifyPop() { var g = el('popCard'), wp = g.querySelector(':scope > .wp'), r = g.getBoundingClientRect(); if (!wp) return glassify(); if (r.width) { wp.style.left = -Math.round(r.left) + 'px'; wp.style.top = -Math.round(r.top) + 'px'; } }
+function glassifyPop() { if (LIGHTWEIGHT) return glassify(); var g = el('popCard'), wp = g.querySelector(':scope > .wp'), r = g.getBoundingClientRect(); if (!wp) return glassify(); if (r.width) { wp.style.left = -Math.round(r.left) + 'px'; wp.style.top = -Math.round(r.top) + 'px'; } }
 function glassify() {
   var panels = Array.prototype.filter.call(document.querySelectorAll('.glass'), function (g) {
     return !g.closest('.hidden');
   });
   var layers = [];
   panels.forEach(function (g) {
+    if (!g.querySelector(':scope > .tn')) {
+      var tn = document.createElement('div'); tn.className = 'tn'; g.insertBefore(tn, g.firstChild);
+    }
+    if (LIGHTWEIGHT) return;
     var wp = g.querySelector(':scope > .wp');
     if (!wp) {
-      var tn = document.createElement('div'); tn.className = 'tn'; g.insertBefore(tn, g.firstChild);
       wp = document.createElement('div'); wp.className = 'wp'; g.insertBefore(wp, g.firstChild);
     }
     layers.push({ wp: wp, panel: g });
@@ -1903,6 +1916,15 @@ var SIG = {};
 function changed(key, value) { var s = JSON.stringify(value === undefined ? null : value); if (SIG[key] === s) return false; SIG[key] = s; return true; }
 function render(d) {
   var activePageKey = PAGE >= 0 && CUR && CUR.pages && CUR.pages[PAGE] ? CUR.pages[PAGE].key : null;
+  if (LIGHTWEIGHT !== !!d.lightweight) {
+    LIGHTWEIGHT = !!d.lightweight;
+    document.documentElement.classList.toggle('lightweight', LIGHTWEIGHT);
+    if (LIGHTWEIGHT) {
+      Array.prototype.forEach.call(document.querySelectorAll('.glass > .wp'), function (layer) { layer.remove(); });
+    } else {
+      glassify();
+    }
+  }
   CUR = d;
   if (changed('screen_title', [d.screen_id, d.screen_name, !!DEVICE_RETURN_URL])) updateScreenTitle(d);
   applyPhase(d);
@@ -1990,8 +2012,12 @@ function connect() {
   es.addEventListener('banner', function (e) { try { showBanner(JSON.parse(e.data)); } catch (err) {} });
   es.addEventListener('reload', function () { location.reload(); });
 }
-tick();
-setInterval(tick, 10000);
+function clockLoop() {
+  tick();
+  // Align to the next minute instead of checking six times per minute.
+  setTimeout(clockLoop, LIGHTWEIGHT ? 60000 - Date.now() % 60000 : 10000);
+}
+clockLoop();
 deviceIdle();
 document.addEventListener('pointerdown', deviceIdle, true);
 var deviceSwipe = null, deviceTouchSwipe = null, deviceSwipeAt = 0;
@@ -2038,7 +2064,12 @@ if (FEED) {
   connect();
   // EventSource gives up for good on a refused answer (Home Assistant restarting): try again.
   setInterval(function () { if (!es || es.readyState === 2) connect(); }, 20000);
-  setInterval(function () { if (CUR) { SIG.events = null; render(CUR); } }, 60000);   // "Today" / "Tomorrow" roll over at midnight
+  var eventDay = new Date().toDateString();
+  setInterval(function () {
+    var day = new Date().toDateString();
+    if (CUR && (!LIGHTWEIGHT || day !== eventDay)) { SIG.events = null; render(CUR); }
+    eventDay = day;
+  }, 60000);
 } else {
   reveal();
 }

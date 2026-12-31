@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.17 (2026-12-31)
+
+- Added **Lightweight mode** under **General Settings** for each built-in Arcane dashboard. It starts off by default. Turn it on to simplify glass panels, reduce motion, skip duplicate updates and release camera tiles when closed. Camera refresh rates and call controls stay the same.
+
 ## 2026.12.16 (2026-12-31)
 
 - Added **Refresh PiPup info** under Controls. Version and permission checks now run at startup and on demand. The memory sensor and automatic trim share a single reading every 30 minutes.

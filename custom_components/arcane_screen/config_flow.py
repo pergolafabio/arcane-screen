@@ -62,6 +62,7 @@ from .const import (
     OPT_CHIP_NAMES,
     OPT_CHIP_ICONS,
     OPT_CLOCK_24,
+    OPT_LIGHTWEIGHT,
     OPT_OPEN_ENTRANCES,
     OPT_HEIGHT,
     OPT_RESTART_TIME,
@@ -1338,7 +1339,7 @@ class ArcaneScreenOptions(OptionsFlow):
                     errors["base"] = "invalid_dashboard_path"
                 else:
                     general_keys = (
-                        OPT_CALL, OPT_CLOCK_24, OPT_OPEN_ENTRANCES, OPT_BROADCAST_URL, OPT_SCREEN_MODE,
+                        OPT_CALL, OPT_CLOCK_24, OPT_LIGHTWEIGHT, OPT_OPEN_ENTRANCES, OPT_BROADCAST_URL, OPT_SCREEN_MODE,
                         OPT_DASHBOARD_PATH, OPT_RETURN_MIN, OPT_RESTART_ENABLED, OPT_AUTO_MEMORY_TRIM,
                         OPT_RESTART_TIME, OPT_WIDTH, OPT_HEIGHT,
                     )
@@ -1365,6 +1366,7 @@ class ArcaneScreenOptions(OptionsFlow):
         schema = vol.Schema({
             vol.Optional(OPT_CALL, description=opt(OPT_CALL)): _entities(),
             vol.Required(OPT_CLOCK_24, default=options.get(OPT_CLOCK_24, False)): bool,
+            vol.Required(OPT_LIGHTWEIGHT, default=options.get(OPT_LIGHTWEIGHT, False)): bool,
             vol.Required(OPT_OPEN_ENTRANCES, default=options.get(OPT_OPEN_ENTRANCES, False)): bool,
             vol.Optional(OPT_BROADCAST_URL, default=existing_broadcast_url): str,
             vol.Required(OPT_SCREEN_MODE, default=options.get(OPT_SCREEN_MODE, DEFAULT_SCREEN_MODE)): selector.SelectSelector(

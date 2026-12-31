@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "arcane_screen"
-VERSION = "2026.12.16"
+VERSION = "2026.12.17"
 
 # Pinned upstream PiPup beta with the saved dashboard launcher and repeating incoming-call chimes.
 # mhoogenbosch/PiPup is MIT for its own changes; see README "Credits".
@@ -52,6 +52,7 @@ OPT_SCREEN_MODE = "screen_mode"      # "arcane" or "home_assistant"
 OPT_DASHBOARD_PATH = "dashboard_path"  # Home Assistant dashboard route, e.g. /lovelace/0
 OPT_RETURN_MIN = "return_minutes"
 OPT_CLOCK_24 = "clock_24h"
+OPT_LIGHTWEIGHT = "lightweight_mode"
 OPT_OPEN_ENTRANCES = "open_entrances"  # let chips open gates / garage doors / doors (off by default)
 ENTRANCE_CLASSES = ("gate", "garage", "door")
 OPT_WIDTH = "width"

@@ -114,7 +114,10 @@ class Line:
 
     @callback
     def publish(self, data: dict[str, Any]) -> None:
-        self.latest = b"data: " + json.dumps(data, separators=(",", ":"), default=str).encode() + b"\n\n"
+        frame = b"data: " + json.dumps(data, separators=(",", ":"), default=str).encode() + b"\n\n"
+        if data.get("lightweight") and frame == self.latest:
+            return
+        self.latest = frame
         self.send(self.latest)
 
     @callback

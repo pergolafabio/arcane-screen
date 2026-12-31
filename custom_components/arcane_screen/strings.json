@@ -69,6 +69,7 @@
         "data": {
           "call_entity": "Intercom call entity (optional)",
           "clock_24h": "24-hour clock",
+          "lightweight_mode": "Lightweight mode (Arcane Screen only)",
           "open_entrances": "Allow chip controls for gates, garage doors and doors",
           "broadcast_url": "HTTPS Home Assistant URL for voice broadcast and calls (optional)",
           "screen_mode": "Screen to display",
@@ -79,6 +80,9 @@
           "restart_time": "Nightly restart time (only used when enabled)",
           "width": "Screen width in pixels",
           "height": "Screen height in pixels"
+        },
+        "data_description": {
+          "lightweight_mode": "Use simpler panels, reduce motion and skip duplicate updates on this screen. Camera refresh rates stay the same."
         }
       },
       "copy_config": {

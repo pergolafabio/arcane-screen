@@ -81,6 +81,7 @@ from .const import (
     OPT_CHIP_NAMES,
     OPT_CHIP_ICONS,
     OPT_CLOCK_24,
+    OPT_LIGHTWEIGHT,
     OPT_OPEN_ENTRANCES,
     ENTRANCE_CLASSES,
     OPT_HEIGHT,
@@ -986,6 +987,7 @@ class ScreenManager:
                 for other in self.hass.data.get(DOMAIN, {}).values()
             ],
             "clock24": bool(self.opts.get(OPT_CLOCK_24, False)),
+            "lightweight": bool(self.opts.get(OPT_LIGHTWEIGHT, False)),
             "events": self._events,
             "events_more": self._events_more,
             "broadcast_targets": (
