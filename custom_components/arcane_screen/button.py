@@ -17,6 +17,7 @@ from .manager import ScreenManager
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     mgr = hass.data[DOMAIN][entry.entry_id]
     entities = [
+        RefreshPipupButton(mgr),
         ShowWelcomeButton(mgr),
         CloseWelcomeButton(mgr),
         WakeScreenButton(mgr),
@@ -29,6 +30,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
             UninstallPipupButton(mgr),
         ])
     add(entities)
+
+
+class RefreshPipupButton(ButtonEntity):
+    """Read current PiPup information without changing device settings."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "refresh_pipup"
+    _attr_icon = "mdi:refresh"
+
+    def __init__(self, mgr: ScreenManager) -> None:
+        self.mgr = mgr
+        self._attr_unique_id = f"{mgr.entry.entry_id}_refresh_pipup"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, mgr.entry.entry_id)})
+
+    async def async_press(self) -> None:
+        await self.mgr.async_refresh_diagnostics()
 
 
 class RestartPipupButton(ButtonEntity):

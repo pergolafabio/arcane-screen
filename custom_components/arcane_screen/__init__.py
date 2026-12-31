@@ -131,6 +131,20 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             require_adb(m)
             await m.async_restart_pipup()
 
+    async def service_notifications(call: ServiceCall) -> None:
+        enabled = call.service == "enable_pipup_service_notifications"
+        errors = []
+        for m in targets(call):
+            if m.external_pipup and not call.data.get("screen"):
+                continue
+            require_adb(m)
+            try:
+                await m.async_service_notifications(enabled)
+            except HomeAssistantError as err:
+                errors.append(f"{m.entry.title}: {err}")
+        if errors:
+            raise HomeAssistantError("; ".join(errors))
+
     async def open_pipup_notification_settings(call: ServiceCall) -> None:
         for m in targets(call):
             require_adb(m)
@@ -171,6 +185,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     hass.services.async_register(DOMAIN, "close_welcome", close_welcome, schema=TARGET_SCHEMA)
     hass.services.async_register(DOMAIN, "show", show, schema=TARGET_SCHEMA)
     hass.services.async_register(DOMAIN, "dismiss", dismiss, schema=DISMISS_SCHEMA)
+    for action in ("enable_pipup_service_notifications", "disable_pipup_service_notifications"):
+        hass.services.async_register(DOMAIN, action, service_notifications, schema=TARGET_SCHEMA)
     hass.services.async_register(DOMAIN, "restart_pipup", restart, schema=TARGET_SCHEMA)
     hass.services.async_register(
         DOMAIN, "open_pipup_notification_settings", open_pipup_notification_settings, schema=TARGET_SCHEMA

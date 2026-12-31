@@ -14,6 +14,7 @@ from homeassistant.components.vacuum import VacuumEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import (
@@ -24,6 +25,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
+from .channel import ChannelError, service_notifications
 from .const import (
     ACT_URL,
     CALL_IDLE_STATES,
@@ -43,7 +45,7 @@ from .const import (
     ENERGY_REFRESH_MINUTES,
     AUTO_MEMORY_TRIM_AVAILABLE_THRESHOLD_MB,
     AUTO_MEMORY_TRIM_COOLDOWN_MINUTES,
-    AUTO_MEMORY_TRIM_INTERVAL_MINUTES,
+    MEMORY_REFRESH_MINUTES,
     AUTO_MEMORY_TRIM_PSS_THRESHOLD_MB,
     DEFAULT_AUTO_MEMORY_TRIM,
     DEFAULT_RESTART_TIME,
@@ -91,6 +93,8 @@ from .const import (
     OPT_WIDTH,
     POPUP_ID,
     PRESS_DOMAINS,
+    SIGNAL_CHANNEL,
+    SIGNAL_DIAGNOSTICS,
     SIGNAL_STATUS,
     STATIC_URL,
     TOGGLE_DOMAINS,
@@ -128,6 +132,13 @@ class ScreenManager:
         d = entry.data
         self.key: str = d[CONF_KEY]
         self.screen = Screen(hass, d[CONF_HOST], d.get(CONF_ADB_PORT, 5555), d.get(CONF_HIK_USER), d.get(CONF_HIK_PASSWORD))
+        self.service_notifications: bool | None = None
+        self._channel_lock = asyncio.Lock()
+        self._diagnostics_lock = asyncio.Lock()
+        self.diagnostics: dict[str, Any] = {"state": "unknown"}
+        self.diagnostics_checked: str | None = None
+        self.memory_stats: dict[str, float | None] = {}
+        self.memory_checked: str | None = None
         self.line = Line()
         self.status = "starting"
         self.last_restart: datetime | None = None
@@ -326,6 +337,46 @@ class ScreenManager:
             f"#feed={quote(feed, safe='')}&act={quote(act, safe='')}"
         )
 
+    async def async_service_notifications(self, enabled: bool | None = None) -> None:
+        """Serialize explicit reads and service calls, and publish confirmed state."""
+        async with self._channel_lock:
+            try:
+                self.service_notifications = await service_notifications(self.screen.adb, enabled)
+            except (ChannelError, ScreenError) as err:
+                self.service_notifications = None
+                if enabled is not None:
+                    raise HomeAssistantError(str(err)) from err
+            finally:
+                async_dispatcher_send(self.hass, SIGNAL_CHANNEL.format(self.entry.entry_id))
+
+    async def async_refresh_diagnostics(self) -> None:
+        """Read all available diagnostics at startup or on a manual refresh."""
+        async with self._diagnostics_lock:
+            try:
+                self.diagnostics = await self.screen.pipup_diagnostics(external=self.external_pipup)
+            except ScreenError:
+                self.diagnostics = {"state": "unavailable"}
+            self.diagnostics_checked = dt_util.utcnow().isoformat()
+            if not self.external_pipup:
+                await self.async_service_notifications()
+                await self._read_memory()
+            async_dispatcher_send(self.hass, SIGNAL_DIAGNOSTICS.format(self.entry.entry_id))
+
+    async def _read_memory(self) -> None:
+        try:
+            self.memory_stats = await self.screen.pipup_memory_stats()
+        except ScreenError:
+            self.memory_stats = {}
+        self.memory_checked = dt_util.utcnow().isoformat()
+
+    async def _refresh_memory(self, _now) -> None:
+        """Use one scheduled sample for the sensor and optional automatic trim."""
+        async with self._diagnostics_lock:
+            await self._read_memory()
+            if self.memory_stats and self.opts.get(OPT_AUTO_MEMORY_TRIM, DEFAULT_AUTO_MEMORY_TRIM):
+                await self._trim_memory_if_needed(self.memory_stats)
+            async_dispatcher_send(self.hass, SIGNAL_DIAGNOSTICS.format(self.entry.entry_id))
+
     # ------------------------------------------------------------------ life cycle
     async def async_start(self) -> None:
         if not self.external_pipup:
@@ -354,9 +405,10 @@ class ScreenManager:
             self._unsubs.append(async_track_time_interval(
                 self.hass, self._refresh_energy, timedelta(minutes=ENERGY_REFRESH_MINUTES)
             ))
-        if not self.external_pipup and self.opts.get(OPT_AUTO_MEMORY_TRIM, DEFAULT_AUTO_MEMORY_TRIM):
+        await self.async_refresh_diagnostics()
+        if not self.external_pipup:
             self._unsubs.append(async_track_time_interval(
-                self.hass, self._trim_memory_if_needed, timedelta(minutes=AUTO_MEMORY_TRIM_INTERVAL_MINUTES)
+                self.hass, self._refresh_memory, timedelta(minutes=MEMORY_REFRESH_MINUTES)
             ))
         if not self.external_pipup and self.opts.get(OPT_RESTART_ENABLED, DEFAULT_RESTART_ENABLED):
             hh, mm, ss = (int(x) for x in str(self.opts.get(OPT_RESTART_TIME, DEFAULT_RESTART_TIME)).split(":"))
@@ -479,17 +531,12 @@ class ScreenManager:
             return
         await self.async_restart_pipup()
 
-    async def _trim_memory_if_needed(self, _now=None) -> None:
+    async def _trim_memory_if_needed(self, stats: dict[str, float | None]) -> None:
         """Ask Android to trim PiPup when it is using a lot of memory or RAM is low."""
         if self.in_call:
             return
         now = dt_util.utcnow()
         if self.last_memory_trim and now - self.last_memory_trim < timedelta(minutes=AUTO_MEMORY_TRIM_COOLDOWN_MINUTES):
-            return
-        try:
-            stats = await self.screen.pipup_memory_stats()
-        except ScreenError as err:
-            _LOGGER.debug("%s: couldn't check PiPup memory before automatic trim: %s", self.entry.title, err)
             return
         pss_mb = stats.get("pipup_pss_mb")
         available_mb = stats.get("system_ram_available_mb")

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "arcane_screen"
-VERSION = "2026.12.15"
+VERSION = "2026.12.16"
 
 # Pinned upstream PiPup beta with the saved dashboard launcher and repeating incoming-call chimes.
 # mhoogenbosch/PiPup is MIT for its own changes; see README "Credits".
@@ -65,7 +65,7 @@ DEFAULT_ADB_PORT = 5555
 DEFAULT_RESTART_TIME = "03:30:00"
 DEFAULT_RESTART_ENABLED = True
 DEFAULT_AUTO_MEMORY_TRIM = True
-AUTO_MEMORY_TRIM_INTERVAL_MINUTES = 10
+MEMORY_REFRESH_MINUTES = 30
 AUTO_MEMORY_TRIM_COOLDOWN_MINUTES = 30
 AUTO_MEMORY_TRIM_PSS_THRESHOLD_MB = 256
 AUTO_MEMORY_TRIM_AVAILABLE_THRESHOLD_MB = 512
@@ -118,4 +118,6 @@ CALL_SESSION_URL = "/api/arcane_screen/call-session/{call_id}/{token}"
 EVENT_NOTICE_CLEARED = "arcane_screen_notice_cleared"
 EVENT_WELCOME_CLOSED = "arcane_screen_welcome_closed"
 WELCOME_MAX_CAMERAS = 3
+SIGNAL_DIAGNOSTICS = "arcane_screen_diagnostics_{}"
+SIGNAL_CHANNEL = "arcane_screen_channel_{}"
 SIGNAL_STATUS = "arcane_screen_status_{}"

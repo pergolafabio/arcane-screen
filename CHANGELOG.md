@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.16 (2026-12-31)
+
+- Added **Refresh PiPup info** under Controls. Version and permission checks now run at startup and on demand. The memory sensor and automatic trim share a single reading every 30 minutes.
+- Added a **PiPup Service notifications** switch under Controls and enable/disable actions for ADB-managed Hikvision DS-KH9XXX screens running Android 10 build 44740. The switch reads the channel at setup and verifies requested changes without periodic polling. Existing settings are preserved on upgrade.
+
 ## 2026.12.15 (2026-12-29)
 
 - Hide the weather detail page's **Next hours** card when the selected weather provider returns no hourly forecast.

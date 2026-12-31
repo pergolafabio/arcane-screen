@@ -269,6 +269,7 @@
   },
   "entity": {
     "button": {
+      "refresh_pipup": {"name": "Refresh PiPup info"},
       "restart_pipup": {"name": "Restart PiPup"},
       "show_welcome": {"name": "Show welcome screen"},
       "close_welcome": {"name": "Hide welcome screen"},
@@ -284,6 +285,7 @@
       }
     },
     "switch": {
+      "pipup_service_notifications": {"name": "PiPup Service notifications"},
       "dashboard": {"name": "Dashboard"}
     },
     "sensor": {
@@ -332,6 +334,20 @@
     }
   },
   "services": {
+    "disable_pipup_service_notifications": {
+      "name": "Disable PiPup Service notifications",
+      "description": "Disables only the Android Service notification channel on supported screens.",
+      "fields": {
+        "screen": {"name": "Screen", "description": "Leave empty for all ADB-managed screens."}
+      }
+    },
+    "enable_pipup_service_notifications": {
+      "name": "Enable PiPup Service notifications",
+      "description": "Enables only the Android Service notification channel on supported screens.",
+      "fields": {
+        "screen": {"name": "Screen", "description": "Leave empty for all ADB-managed screens."}
+      }
+    },
     "banner": {
       "name": "Show a banner",
       "description": "Slides a banner over the dashboard.",
