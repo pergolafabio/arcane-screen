@@ -116,8 +116,9 @@ Use **Arrange item order** to move a chip, big button, page button, or page enti
 Arcane Intercom works from the sidebar, a dashboard card, or both. Access starts disabled. Existing screen calls and broadcasts work independently.
 
 1. In Arcane Screen ? **General settings**, configure the HTTPS Home Assistant URL and select **Home Assistant intercom users** for each participating screen. Clear that list to disable access. Importing settings preserves the destination screen's permissions.
-2. Keep **Enable sidebar and incoming calls across Home Assistant** on for sidebar access and a floating receiver. Switch it off on all participating screens for card-only use. A user assigned to any sidebar-enabled screen gets the receiver for their entire intercom contact list.
-3. Refresh Home Assistant. Open **Arcane Intercom** in the sidebar or add the optional dashboard card below. The integration loads the JavaScript automatically. Remove any manually added `intercom-card.js` resource to avoid loading an older version.
+2. Choose who can start calls and send broadcasts. **Home Assistant users to this screen** and **this screen to Home Assistant users** are both enabled by default for the selected users. Clear either checkbox for one-way access, or clear both to disable intercom access for this screen without losing the user list. Answered calls always have two-way audio. Screen-to-screen communication is independent of these settings.
+3. Keep **Enable sidebar and incoming calls across Home Assistant** on for sidebar access and a floating receiver. Switch it off on all participating screens for card-only use. A user assigned to any sidebar-enabled screen gets the receiver for their entire intercom contact list.
+4. Refresh Home Assistant. Open **Arcane Intercom** in the sidebar or add the optional dashboard card below. The integration loads the JavaScript automatically. Remove any manually added `intercom-card.js` resource to avoid loading an older version.
 
 ```yaml
 type: custom:arcane-intercom
@@ -125,11 +126,21 @@ type: custom:arcane-intercom
 
 Open Home Assistant over trusted HTTPS on the local network and allow microphone access. Tap **Call** for two-way audio. For a voice message, check recipients, tap **Record**, then **Stop** and **Send**. The same 60-second, 8 MB and five-play limits apply. A browser may require a tap to play incoming audio.
 
-The sidebar entry is shared across Home Assistant and may appear for users without access. The server checks the signed-in account. Users can reach their assigned screens and other online users who share at least one of those screens. Those screens also show online users in the call and broadcast pickers.
+The sidebar entry is shared across Home Assistant and may appear for users without access. The server checks the signed-in account and each screen's direction settings. Only permitted destinations appear in the pickers. Users who share at least one enabled screen can still reach each other.
 
 Each tab shares one receiver between the sidebar and card. It checks in every 2.5 seconds and presence expires after 15 seconds without a check-in. The first tab to answer takes the call. A voice message goes to the first receiver that retrieves it.
 
 With sidebar access, keep Home Assistant open on any view. In card-only mode, keep the card open. Background tabs and locked phones can miss calls. Home Assistant Cloud, background push notifications and remote WebRTC relays are unsupported.
+
+### Screen playback volume
+
+Each screen has **Broadcast volume** and **Call volume** sliders under its Home Assistant device controls. On the screen, open the broadcast popup for **Incoming broadcasts**, or adjust **Call volume** while choosing, answering or taking a call. Both interfaces share the same saved levels. Set the volume on the screen that hears the audio.
+
+- **100%** preserves the original audio. **0%** mutes it. For quiet broadcasts, try **150%** first, then **200%** if needed. The upper limit is **400%**.
+- Broadcast changes apply to the next message. Home Assistant uses FFmpeg to adjust and limit the voice clip for each receiving level before PiPup plays it. If processing fails, boosted messages use the original volume and quieter messages are skipped. Muted screens receive no clip.
+- Call volume changes apply during the call. Boost above 100% requires Web Audio in the screen's WebView. Without it, playback is capped at the original level.
+
+These settings leave the microphone, ringtone, Android system volume and Home Assistant browser playback unchanged.
 
 ### Voice broadcast
 

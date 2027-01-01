@@ -418,6 +418,9 @@ html.lightweight .glass { background-color: rgba(15, 23, 48, .82); box-shadow: i
 html.lightweight .glass::before, html.lightweight .glass::after { content: none; }
 html.lightweight .chip.move > .tn, html.lightweight .wst.moving i { animation: none; will-change: auto; }
 html.lightweight body, html.lightweight #banner, html.lightweight #welcome { transition: none; will-change: auto; }
+.volume-row { display:flex; align-items:center; gap:12px; margin:10px 0; font:600 16px system-ui,sans-serif; }
+.volume-row input { flex:1; min-width:60px; height:36px; accent-color:#f7bd58; touch-action:pan-x; }
+.volume-row output { min-width:52px; text-align:right; font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -504,12 +507,12 @@ html.lightweight body, html.lightweight #banner, html.lightweight #welcome { tra
       <div class="bhead"><span>Voice broadcast</span><b></b><div class="rb glass pill" id="broadcastClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></div></div>
       <div class="btargets" id="broadcastTargets"></div>
       <div class="brepeat"><span>Play message</span><div class="brepeat-options" id="broadcastRepeats" role="group" aria-label="Number of times to play message"><button type="button" class="brepeat-option selected" data-repeats="1" aria-pressed="true">1 time</button><button type="button" class="brepeat-option" data-repeats="2" aria-pressed="false">2 times</button><button type="button" class="brepeat-option" data-repeats="3" aria-pressed="false">3 times</button><button type="button" class="brepeat-option" data-repeats="4" aria-pressed="false">4 times</button><button type="button" class="brepeat-option" data-repeats="5" aria-pressed="false">5 times</button></div></div>
-      <div class="bstatus" id="broadcastStatus"></div>
+      <label class="volume-row">Incoming broadcasts<input type="range" min="0" max="400" step="10" value="100" data-volume="broadcast"><output>100%</output></label><div class="bstatus" id="broadcastStatus"></div>
       <div class="bactions"><button class="baction record" id="broadcastRecord">Record voice</button><button class="baction" id="broadcastStop" disabled>Stop</button><span class="spacer"></span><button class="baction primary" id="broadcastSend" disabled>Send</button></div>
     </div>
   </div>
-  <div id="callPicker" class="hidden"><div class="glass" id="callCard"><div class="bhead"><span>Start a call</span><b></b><div class="rb glass pill" id="callClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></div></div><div class="btargets" id="callTargets"></div><div class="bstatus" id="callPickerStatus">Choose who to call.</div><div class="bactions"><span class="spacer"></span><button class="baction primary" id="callStart">Call</button></div></div></div>
-  <div id="callLive" class="hidden"><div class="glass" id="callLiveCard"><div id="callLiveName"></div><div id="callLiveStatus">Connecting…</div><div class="bactions" style="justify-content:center"><button class="baction record" id="callHangup">Hang up</button></div></div><audio id="callRemoteAudio" autoplay></audio></div>
+  <div id="callPicker" class="hidden"><div class="glass" id="callCard"><div class="bhead"><span>Start a call</span><b></b><div class="rb glass pill" id="callClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></div></div><div class="btargets" id="callTargets"></div><label class="volume-row">Call volume<input type="range" min="0" max="400" step="10" value="100" data-volume="call"><output>100%</output></label><div class="bstatus" id="callPickerStatus">Choose who to call.</div><div class="bactions"><span class="spacer"></span><button class="baction primary" id="callStart">Call</button></div></div></div>
+  <div id="callLive" class="hidden"><div class="glass" id="callLiveCard"><div id="callLiveName"></div><label class="volume-row">Call volume<input type="range" min="0" max="400" step="10" value="100" data-volume="call"><output>100%</output></label><div id="callLiveStatus">Connecting…</div><div class="bactions" style="justify-content:center"><button class="baction record" id="callHangup">Hang up</button></div></div><audio id="callRemoteAudio" autoplay></audio></div>
   <div id="tapfx"></div>
   <div id="pop" class="hidden"><div class="glass popcard" id="popCard"><div class="pscroll" id="popScroll"><div class="pbody" id="popBody"></div></div></div></div>
   <div id="welcome" class="hidden">
@@ -522,6 +525,7 @@ html.lightweight body, html.lightweight #banner, html.lightweight #welcome { tra
   </div>
   <div class="glass" id="banner"><span class="ic"></span><div class="tx"><div class="tt"></div><div class="ss"></div></div></div>
 </div>
+<script src="volume.js?v=1"></script>
 <script>
 function fitStageToViewport() {
   var width = window.innerWidth || document.documentElement.clientWidth || 1024;
@@ -1171,6 +1175,14 @@ function updateScreenTitle(data) {
 function send(body) {
   return fetch(ACT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { if (!r.ok) throw new Error(r.status); });
 }
+var callOutput = new ArcaneCallOutput(el('callRemoteAudio'));
+function screenLevel(channel, apply) {
+  return new ArcaneLevel(channel, function (value) {
+    return send({kind:'volume', channel:channel, value:value});
+  }, apply);
+}
+var callLevel = screenLevel('call', callOutput.set);
+var broadcastLevel = screenLevel('broadcast');
 var broadcastRecorder = null, broadcastStream = null, broadcastParts = [], broadcastClip = null, broadcastTimer = null;
 var broadcastStartedAt = 0, broadcastDurationSeconds = 1;
 var BROADCAST_REPEAT_KEY = 'arcane_screen_broadcast_repeats';
@@ -1315,7 +1327,7 @@ function stopLiveCall() {
   if (call.timer) clearTimeout(call.timer);
   if (call.stream) call.stream.getTracks().forEach(function (track) { track.stop(); });
   if (call.pc) call.pc.close();
-  el('callRemoteAudio').srcObject = null;
+  callOutput.close();
   el('callLive').classList.add('hidden');
 }
 function callBeep() {
@@ -1370,6 +1382,7 @@ function beginCall() {
   if (!window.RTCPeerConnection) { el('callPickerStatus').textContent = 'Live calls are unavailable in this Android WebView.'; return; }
   var targetName = selected.parentNode.querySelector('span').textContent;
   unlockCallAudio();
+  callOutput.unlock();
   var pendingStream = null;
   el('callStart').disabled = true;
   el('callPickerStatus').textContent = 'Opening microphone…';
@@ -1391,7 +1404,7 @@ function beginCall() {
     el('callLive').classList.remove('hidden');
     call.pc = new RTCPeerConnection({ iceServers: [] });
     call.pc.ontrack = function (event) {
-      el('callRemoteAudio').srcObject = event.streams[0]; el('callRemoteAudio').play().catch(function () {});
+      callOutput.play(event.streams[0]);
       call.mediaConnected = true; el('callLiveStatus').textContent = 'Call in progress';
     };
     call.pc.onconnectionstatechange = function () {
@@ -1915,6 +1928,10 @@ function glassify() {
 var SIG = {};
 function changed(key, value) { var s = JSON.stringify(value === undefined ? null : value); if (SIG[key] === s) return false; SIG[key] = s; return true; }
 function render(d) {
+  if (d.volumes) {
+    callLevel.sync(d.volumes.call);
+    broadcastLevel.sync(d.volumes.broadcast);
+  }
   var activePageKey = PAGE >= 0 && CUR && CUR.pages && CUR.pages[PAGE] ? CUR.pages[PAGE].key : null;
   if (LIGHTWEIGHT !== !!d.lightweight) {
     LIGHTWEIGHT = !!d.lightweight;

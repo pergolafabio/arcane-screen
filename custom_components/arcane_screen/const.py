@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "arcane_screen"
-VERSION = "2027.1.1"
+VERSION = "2027.1.2"
 
 # Pinned upstream PiPup beta with the saved dashboard launcher and repeating incoming-call chimes.
 # mhoogenbosch/PiPup is MIT for its own changes; see README "Credits".
@@ -47,6 +47,8 @@ OPT_CALL = "call_entity"            # optional entity that is busy while the int
 OPT_RESTART_TIME = "restart_time"
 OPT_RESTART_ENABLED = "restart_enabled"
 OPT_AUTO_MEMORY_TRIM = "auto_memory_trim"
+HA_TO_SCREEN = "intercom_ha_to_screen"
+SCREEN_TO_HA = "intercom_screen_to_ha"
 OPT_BROADCAST_URL = "broadcast_url"  # optional HTTPS Home Assistant origin for broadcast and screen calls
 OPT_SCREEN_MODE = "screen_mode"      # "arcane" or "home_assistant"
 OPT_DASHBOARD_PATH = "dashboard_path"  # Home Assistant dashboard route, e.g. /lovelace/0
@@ -121,4 +123,5 @@ EVENT_WELCOME_CLOSED = "arcane_screen_welcome_closed"
 WELCOME_MAX_CAMERAS = 3
 SIGNAL_DIAGNOSTICS = "arcane_screen_diagnostics_{}"
 SIGNAL_CHANNEL = "arcane_screen_channel_{}"
+SIGNAL_VOLUME = "arcane_screen_volume_{}"
 SIGNAL_STATUS = "arcane_screen_status_{}"

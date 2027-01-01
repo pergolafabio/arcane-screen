@@ -106,7 +106,11 @@ class ArcaneIntercom extends HTMLElement {
       this.deniedUntil = 0;
       if (!this.isConnected) return;
       this.$("small").textContent = data.name;
-      if (this.offline !== false) this.status("Select recipients to broadcast, or tap Call.");
+      const receiveOnly = !data.targets.length;
+      if (this.offline !== false || this.receiveOnly !== receiveOnly) {
+        this.status(receiveOnly ? "Ready to receive calls and broadcasts." : "Select recipients to broadcast, or tap Call.");
+      }
+      this.receiveOnly = receiveOnly;
       this.offline = false;
       const key = JSON.stringify(data.targets);
       if (key !== this.key) {
@@ -145,7 +149,7 @@ class ArcaneIntercom extends HTMLElement {
   ui() {
     const call = this.active || this.incoming;
     this.$("#phone").hidden = !call;
-    this.$("#tools").hidden = !!call;
+    this.$("#tools").hidden = !!call || (this.receiveOnly && !this.busy);
     this.$("section").hidden = !!call;
     this.$("strong").textContent = call?.target || "";
     this.$("#answer").hidden = !!this.active;

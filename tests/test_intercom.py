@@ -1,4 +1,4 @@
-﻿"""Exercise the intercom HTTP handlers without a physical screen."""
+"""Exercise the intercom HTTP handlers without a physical screen."""
 import asyncio
 import json
 from types import SimpleNamespace
@@ -30,6 +30,7 @@ class IntercomTests(IsolatedAsyncioTestCase):
         hass = SimpleNamespace(data={}, loop=asyncio.get_running_loop(), async_create_task=asyncio.create_task)
         self.screen = SimpleNamespace(
             hass=hass, opts={"intercom_users": ["alice", "bob"]}, entry=SimpleNamespace(title="Hall"),
+            volumes={"broadcast": 100, "call": 100},
             broadcast_url="https://ha.local", push=Mock(), screen=AsyncMock(), in_call=False, key="key",
         )
         hass.data[feed.DOMAIN] = {"hall": self.screen}
@@ -89,6 +90,9 @@ class IntercomTests(IsolatedAsyncioTestCase):
             await self.view.post(self.a, "broadcast")
 
     async def test_screen_to_user(self):
+        await self._check_screen_to_user()
+
+    async def _check_screen_to_user(self):
         await self.status(self.a)
         self.b.json.return_value = {"target": "user:alice"}
         result = await feed.CallStartView().post(self.b, "key", "hall")
@@ -103,6 +107,9 @@ class IntercomTests(IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(state.text)["state"], "declined")
 
     async def test_user_to_screen(self):
+        await self._check_user_to_screen()
+
+    async def _check_user_to_screen(self):
         from urllib.parse import parse_qs, urlsplit
 
         self.a.json.return_value = {"target": "hall"}
@@ -156,3 +163,96 @@ class IntercomTests(IsolatedAsyncioTestCase):
             self.screen.opts["intercom_users"] = []
             await _sync_intercom(hass)
             remove.assert_called_once_with(*add.call_args.args)
+
+    async def test_recipient_broadcast_levels(self):
+        hass = self.screen.hass
+        hass.config = SimpleNamespace(components=set())
+        other = SimpleNamespace(**vars(self.screen))
+        other.screen = AsyncMock()
+        other.volumes = {"broadcast": 0}
+        hass.data[feed.DOMAIN]["office"] = other
+        self.screen.volumes["broadcast"] = 200
+        self.a.headers["X-Arcane-Targets"] = '["hall","office"]'
+        with patch.object(feed, "_adjust_clip", return_value=b"boosted") as adjust:
+            await self.view.post(self.a, "broadcast")
+            adjust.assert_awaited_once_with("ffmpeg", b"clip", 200)
+            other.screen.play_sound.assert_not_awaited()
+            url = self.screen.screen.play_sound.await_args.args[0]
+            clip = await feed.BroadcastAudioView().get(self.a, url.split("/")[-1])
+            self.assertEqual(clip.body, b"boosted")
+            self.assertEqual(clip.content_type, "audio/mpeg")
+
+    async def test_call_popup_controls_only_its_screen(self):
+        self.a.json.return_value = {"target": "hall"}
+        result = json.loads((await self.view.post(self.a, "call")).text)
+        session = feed._call_sessions(self.screen.hass)[result["call"]]
+        self.addCleanup(session["ring_task"].cancel)
+        self.screen.async_set_volume = AsyncMock(return_value=True)
+        self.b.json.return_value = {"role": "callee", "type": "volume", "data": 170}
+        await feed.CallSessionView().post(self.b, result["call"], session["callee_token"])
+        self.screen.async_set_volume.assert_awaited_once_with("call", 170)
+        self.a.json.return_value = {"role": "caller", "type": "volume", "data": 200}
+        with self.assertRaises(web.HTTPBadRequest):
+            await self.session.post(self.a, result["call"], result["token"])
+        self.assertEqual(self.screen.async_set_volume.await_count, 1)
+
+    async def test_volume_controls(self):
+        from custom_components.arcane_screen.manager import ScreenManager
+        from custom_components.arcane_screen.number import PlaybackVolume
+
+        manager = object.__new__(ScreenManager)
+        manager.entry = SimpleNamespace(entry_id="hall")
+        manager.hass = self.screen.hass
+        manager.volumes = {"broadcast": 100, "call": 100}
+        manager._volume_store = AsyncMock()
+        manager.push = Mock()
+        slider = PlaybackVolume(manager, "broadcast")
+        with patch("custom_components.arcane_screen.manager.async_dispatcher_send") as notify:
+            await slider.async_set_native_value(200.0)
+            self.assertEqual(slider.native_value, 200)
+            for value in [-1, 401, True, "100"]:
+                self.assertFalse(await manager.async_set_volume("call", value))
+            await manager.async_page_action({"kind": "volume", "channel": "broadcast", "value": 50})
+            self.assertEqual(slider.native_value, 50)
+            self.assertEqual(notify.call_count, 2)
+            manager._volume_store.async_save.assert_awaited_with({"broadcast": 50, "call": 100})
+            manager._volume_store.async_load.return_value = {"broadcast": 220, "call": 900}
+            await manager.async_load_volumes()
+            self.assertEqual(manager.volumes, {"broadcast": 220, "call": 100})
+
+    async def test_ha_to_screen_only(self):
+        self.screen.opts[feed.SCREEN_TO_HA] = False
+        self.assertEqual((await self.status(self.a))["targets"][0]["id"], "hall")
+        self.assertEqual(feed.online_targets(self.screen), [])
+        self.b.json.return_value = {"target": "user:alice"}
+        self.b.headers["X-Arcane-Targets"] = '["user:alice"]'
+        with self.assertRaises(web.HTTPBadRequest):
+            await feed.CallStartView().post(self.b, "key", "hall")
+        with self.assertRaises(web.HTTPBadRequest):
+            await feed.BroadcastView().post(self.b, "key", "hall")
+        self.a.headers["X-Arcane-Targets"] = '["hall"]'
+        await self.view.post(self.a, "broadcast")
+        self.screen.screen.play_sound.assert_awaited_once()
+        await self._check_user_to_screen()
+
+    async def test_screen_to_ha_only(self):
+        self.screen.opts[feed.HA_TO_SCREEN] = False
+        self.assertEqual((await self.status(self.a))["targets"], [])
+        self.assertEqual(feed.online_targets(self.screen)[0]["id"], "user:alice")
+        self.a.json.return_value = {"target": "hall"}
+        self.a.headers["X-Arcane-Targets"] = '["hall"]'
+        for action in ("call", "broadcast"):
+            with self.assertRaises(web.HTTPBadRequest):
+                await self.view.post(self.a, action)
+        self.b.headers["X-Arcane-Targets"] = '["user:alice"]'
+        await feed.BroadcastView().post(self.b, "key", "hall")
+        self.assertEqual((await self.status(self.a))["clips"][0]["name"], "Hall")
+        await self._check_screen_to_user()
+
+    async def test_both_directions_disabled(self):
+        await self.status(self.a)
+        self.screen.opts.update({feed.SCREEN_TO_HA: False, feed.HA_TO_SCREEN: False})
+        self.assertFalse(feed.intercom_enabled(self.screen))
+        self.assertEqual(feed.online_targets(self.screen), [])
+        with self.assertRaises(web.HTTPForbidden):
+            await self.status(self.a)

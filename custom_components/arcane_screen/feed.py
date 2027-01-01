@@ -28,6 +28,8 @@ from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.util.network import is_local
 
 from .const import (
+    HA_TO_SCREEN,
+    SCREEN_TO_HA,
     ACT_URL,
     BROADCAST_AUDIO_URL,
     BROADCAST_URL,
@@ -270,6 +272,28 @@ class BroadcastView(HomeAssistantView):
         return await _broadcast(request, screen, source.entry.title, source.broadcast_url, targets)
 
 
+async def _adjust_clip(binary: str, clip: bytes, volume: int) -> bytes:
+    """Limit input to recorded audio containers and output to one minute of mono speech."""
+    process = await asyncio.create_subprocess_exec(
+        binary, "-nostdin", "-v", "error", "-protocol_whitelist", "pipe",
+        "-format_whitelist", "matroska,webm,ogg,wav,mov,mp4,m4a,3gp,3g2,mj2",
+        "-threads", "1", "-i", "pipe:0", "-map", "0:a:0", "-t", "60",
+        "-af", f"volume={volume / 100},alimiter=limit=0.95:level=false",
+        "-ac", "1", "-ar", "24000", "-b:a", "80k", "-f", "mp3", "pipe:1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        async with asyncio.timeout(12):
+            output, _ = await process.communicate(clip)
+    finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+    if process.returncode or not output:
+        raise ValueError("Unable to adjust broadcast audio")
+    return output
+
+
 async def _broadcast(request, screen, name, origin, managers):
     content_type = request.content_type.lower()
     if content_type not in _AUDIO_TYPES:
@@ -307,7 +331,8 @@ async def _broadcast(request, screen, name, origin, managers):
     for old_token, (expires, _, _) in list(audio_store.items()):
         if expires <= now:
             audio_store.pop(old_token, None)
-    audio_store[token] = (now + BROADCAST_AUDIO_TTL, b"".join(chunks), content_type)
+    clip = b"".join(chunks)
+    audio_store[token] = (now + BROADCAST_AUDIO_TTL, clip, content_type)
     hass.loop.call_later(BROADCAST_AUDIO_TTL, audio_store.pop, token, None)
     audio_path = BROADCAST_AUDIO_URL.format(token=token)
     selected = []
@@ -316,14 +341,39 @@ async def _broadcast(request, screen, name, origin, managers):
         if target.startswith("user:"):
             inbox = managers[target]["clips"]
             inbox[:] = [clip for clip in inbox if clip["expires"] > now][-7:]
-            inbox.append({"url": BROADCAST_AUDIO_URL.format(token=token), "name": name,
+            inbox.append({"source": screen, "url": BROADCAST_AUDIO_URL.format(token=token), "name": name,
                           "repeats": repeats, "expires": now + BROADCAST_AUDIO_TTL})
             queued += 1
         else:
             selected.append(managers[target])
 
-    async def send_repeated(target: ScreenManager) -> bool:
-        audio_url = (target.broadcast_url or origin) + audio_path
+    # PiPup plays the supplied file directly. Encode once per distinct receiver level.
+    paths = {100: audio_path}
+    levels = [(target, target.volumes["broadcast"]) for target in selected]
+    for level in {value for _, value in levels} - {0, 100}:
+        try:
+            binary = "ffmpeg"
+            if "ffmpeg" in hass.config.components:
+                from homeassistant.components.ffmpeg import get_ffmpeg_manager
+
+                binary = get_ffmpeg_manager(hass).binary
+            async with hass.data.setdefault(f"{DOMAIN}_audio_lock", asyncio.Lock()):
+                adjusted = await _adjust_clip(binary, clip, level)
+        except (OSError, TimeoutError, ValueError) as err:
+            _LOGGER.warning("Broadcast volume %s%% unavailable, check FFmpeg: %s", level, err)
+            # Never substitute louder audio when the recipient requested attenuation.
+            if level > 100:
+                paths[level] = audio_path
+            continue
+        key = secrets.token_urlsafe(32)
+        audio_store[key] = (time.monotonic() + BROADCAST_AUDIO_TTL, adjusted, "audio/mpeg")
+        hass.loop.call_later(BROADCAST_AUDIO_TTL, audio_store.pop, key, None)
+        paths[level] = BROADCAST_AUDIO_URL.format(token=key)
+
+    async def send_repeated(target: ScreenManager, level: int) -> bool:
+        if level not in paths:
+            return False
+        audio_url = (target.broadcast_url or origin) + paths[level]
         for attempt in range(repeats):
             if not await target.screen.play_sound(audio_url, name):
                 return False
@@ -333,7 +383,7 @@ async def _broadcast(request, screen, name, origin, managers):
         return True
 
     results = await asyncio.gather(
-        *(send_repeated(target) for target in selected),
+        *(send_repeated(target, level) for target, level in levels),
         return_exceptions=True,
     )
     delivered = queued + sum(result is True for result in results)
@@ -513,6 +563,7 @@ class CallSessionView(HomeAssistantView):
         callee = _managers_for_hass(request.app[KEY_HASS]).get(session["callee"])
         return web.json_response({
             "state": session["state"], "messages": messages,
+            "call_volume": manager.volumes["call"] if (manager := _managers(request).get(session[role])) else None,
             "sequence": session["sequence"], "caller": session["caller_name"],
             "return_url": callee.page_url() if callee and role == "callee" else "",
         }, headers={"Cache-Control": "no-store"})
@@ -528,6 +579,11 @@ class CallSessionView(HomeAssistantView):
         if not isinstance(role, str) or not isinstance(kind, str):
             raise web.HTTPBadRequest
         session = self._session(request, call_id, token, role)
+        if session and kind == "volume" and session["state"] in ("ringing", "accepted"):
+            manager = _managers(request).get(session[role])
+            if not manager or not await manager.async_set_volume("call", body.get("data")):
+                raise web.HTTPBadRequest
+            return web.json_response({"call_volume": manager.volumes["call"]})
         if session is None or kind not in {"accept", "decline", "offer", "answer", "hangup"}:
             raise web.HTTPNotFound
         if kind in {"offer", "answer"}:
@@ -576,8 +632,16 @@ class CallSessionView(HomeAssistantView):
         return web.json_response({"state": session["state"]}, headers={"Cache-Control": "no-store"})
 
 
-def _people(manager):
+def intercom_enabled(manager):
+    return bool(manager.broadcast_url and manager.opts.get("intercom_users") and (
+        manager.opts.get(HA_TO_SCREEN, True) or manager.opts.get(SCREEN_TO_HA, True)
+    ))
+
+
+def _people(manager, *, from_screen=True):
     """Only show active cards explicitly allowed on this screen."""
+    if from_screen and not manager.opts.get(SCREEN_TO_HA, True):
+        return {}
     online = manager.hass.data.get(f"{DOMAIN}_online", {})
     return {
         "user:" + uid: online[uid]
@@ -595,7 +659,7 @@ def _access(request):
     user = request[KEY_HASS_USER]
     screens = {
         key: mgr for key, mgr in _managers(request).items()
-        if mgr.broadcast_url and user.id in mgr.opts.get("intercom_users", [])
+        if intercom_enabled(mgr) and user.id in mgr.opts["intercom_users"]
     }
     if not screens or is_cloud_connection(hass) or not is_local(ip_address(request.remote)):
         raise web.HTTPForbidden
@@ -650,8 +714,15 @@ class IntercomView(HomeAssistantView):
         ):
             raise web.HTTPForbidden
         source = "user:" + user.id
-        people = {uid: person for mgr in screens.values() for uid, person in _people(mgr).items() if uid != source}
-        targets = {**screens, **people}
+        # User-to-user calls stay available through a shared enabled screen.
+        people = {
+            uid: person for mgr in screens.values()
+            for uid, person in _people(mgr, from_screen=False).items() if uid != source
+        }
+        outgoing = {key: mgr for key, mgr in screens.items() if mgr.opts.get(HA_TO_SCREEN, True)}
+        incoming_ids = {key for key, mgr in screens.items() if mgr.opts.get(SCREEN_TO_HA, True)}
+        incoming_ids.update(people)
+        targets = {**outgoing, **people}
         tab = request.headers.get("X-Arcane-Tab")
         if not tab or len(tab) > 64:
             raise web.HTTPBadRequest
@@ -669,13 +740,16 @@ class IntercomView(HomeAssistantView):
             {"call": key, "token": session["callee_token"], "target": session["caller_name"]}
             for key, session in _call_sessions(hass).items()
             if session["callee"] == source and session["state"] == "ringing"
-            and session["caller"] in targets
+            and session["caller"] in incoming_ids
         ), None)
-        clips = [clip for clip in person["clips"] if clip["expires"] > time.monotonic()]
+        clips = [
+            clip for clip in person["clips"] if clip["expires"] > time.monotonic()
+            and (clip["source"] in incoming_ids or clip["source"].startswith("user:"))
+        ]
         person["clips"].clear()
         return web.json_response({
             "name": name, "incoming": incoming, "clips": clips,
-            "targets": [{"id": key, "name": mgr.entry.title} for key, mgr in screens.items()]
+            "targets": [{"id": key, "name": mgr.entry.title} for key, mgr in outgoing.items()]
             + [{"id": key, "name": peer["name"] + " (HA)"} for key, peer in people.items()],
         }, headers={"Cache-Control": "no-store"})
 
@@ -698,7 +772,11 @@ class UserSessionView(CallSessionView):
         if session[role] != "user:" + user.id:
             return None
         other = session["callee" if role == "caller" else "caller"]
-        if other not in screens and not any(
+        if other in screens:
+            direction = HA_TO_SCREEN if role == "caller" else SCREEN_TO_HA
+            if not screens[other].opts.get(direction, True):
+                return None
+        elif not any(
             other.startswith("user:") and other[5:] in mgr.opts.get("intercom_users", [])
             for mgr in screens.values()
         ):

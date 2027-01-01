@@ -16,6 +16,8 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import (
+    HA_TO_SCREEN,
+    SCREEN_TO_HA,
     CONF_ADB_PORT,
     CONF_HA_URL,
     CONF_HIK_PASSWORD,
@@ -1069,7 +1071,7 @@ class ArcaneScreenOptions(OptionsFlow):
             return await self.async_step_init()
         transferable = {
             k: v for k, v in self.config_entry.options.items()
-            if k not in ("intercom_users", "intercom_sidebar")
+            if k not in ("intercom_users", "intercom_sidebar", HA_TO_SCREEN, SCREEN_TO_HA)
         }
         exported = json.dumps(transferable, indent=2, ensure_ascii=False)
         return self.async_show_form(
@@ -1089,7 +1091,8 @@ class ArcaneScreenOptions(OptionsFlow):
                 if not isinstance(imported, dict):
                     raise ValueError
                 # Copying a dashboard configuration must never grant access.
-                imported["intercom_sidebar"] = self.config_entry.options.get("intercom_sidebar", True)
+                for key in ("intercom_sidebar", HA_TO_SCREEN, SCREEN_TO_HA):
+                    imported[key] = self.config_entry.options.get(key, True)
                 imported["intercom_users"] = self.config_entry.options.get("intercom_users", [])
                 if OPT_BROADCAST_URL in imported:
                     imported[OPT_BROADCAST_URL] = _parse_broadcast_url(imported[OPT_BROADCAST_URL])
@@ -1347,7 +1350,7 @@ class ArcaneScreenOptions(OptionsFlow):
                 else:
                     general_keys = (
                         OPT_CALL, OPT_CLOCK_24, OPT_LIGHTWEIGHT, OPT_OPEN_ENTRANCES, OPT_BROADCAST_URL, "intercom_users",
-                        "intercom_sidebar", OPT_SCREEN_MODE,
+                        "intercom_sidebar", HA_TO_SCREEN, SCREEN_TO_HA, OPT_SCREEN_MODE,
                         OPT_DASHBOARD_PATH, OPT_RETURN_MIN, OPT_RESTART_ENABLED, OPT_AUTO_MEMORY_TRIM,
                         OPT_RESTART_TIME, OPT_WIDTH, OPT_HEIGHT,
                     )
@@ -1385,6 +1388,8 @@ class ArcaneScreenOptions(OptionsFlow):
             vol.Optional("intercom_users", default=options.get("intercom_users", [])): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=users, multiple=True)
             ),
+            vol.Required(HA_TO_SCREEN, default=options.get(HA_TO_SCREEN, True)): bool,
+            vol.Required(SCREEN_TO_HA, default=options.get(SCREEN_TO_HA, True)): bool,
             vol.Required("intercom_sidebar", default=options.get("intercom_sidebar", True)): bool,
             vol.Required(OPT_SCREEN_MODE, default=options.get(OPT_SCREEN_MODE, DEFAULT_SCREEN_MODE)): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=["arcane", "home_assistant"], translation_key="screen_mode")

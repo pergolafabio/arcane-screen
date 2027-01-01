@@ -8,6 +8,8 @@
   var hangupButton = document.getElementById('hangup'), remote = document.getElementById('remote');
   var pc = null, stream = null, sequence = 0, polling = false, stopping = false, returnUrl = '', pendingOffer = null, callConnected = false;
 
+  var output = new ArcaneCallOutput(remote);
+  var level = new ArcaneLevel('call', function (value) { return signal('volume', value); }, output.set);
   function signal(type, data) {
     return fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: role, type: type, data: data }) });
@@ -25,7 +27,7 @@
     stopping = true;
     if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
     if (pc) pc.close();
-    remote.srcObject = null;
+    output.close();
   }
   function returnToDashboard(delay) {
     closeMedia();
@@ -35,7 +37,7 @@
     if (pc) return;
     pc = new RTCPeerConnection({ iceServers: [] });
     pc.ontrack = function (event) {
-      remote.srcObject = event.streams[0]; remote.play().catch(function () {});
+      output.play(event.streams[0]);
       callConnected = true; status.textContent = 'Call in progress';
     };
     pc.onconnectionstatechange = function () {
@@ -59,6 +61,7 @@
       return response.json();
     }).then(function (data) {
       polling = false;
+      level.sync(data.call_volume);
       returnUrl = data.return_url || returnUrl;
       sequence = data.sequence || sequence;
       if (data.state === 'declined' || data.state === 'missed' || data.state === 'ended') {
@@ -77,6 +80,7 @@
     }).catch(function () { polling = false; status.textContent = 'Call connection lost.'; returnToDashboard(1800); });
   }
   function accept() {
+    output.unlock();
     if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       status.textContent = 'Live calls are unavailable in this Android WebView.';
       return;
@@ -119,6 +123,7 @@
   fetch(api + '?role=callee&after=0', { cache: 'no-store' }).then(function (response) {
     if (!response.ok) throw new Error('expired'); return response.json();
   }).then(function (data) {
+    level.sync(data.call_volume);
     returnUrl = data.return_url || '';
     caller.textContent = data.caller ? 'Call from ' + data.caller : 'Incoming call';
     answerButton.addEventListener('click', accept);

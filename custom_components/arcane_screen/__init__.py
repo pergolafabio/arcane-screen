@@ -18,13 +18,13 @@ import homeassistant.helpers.config_validation as cv
 from .const import CONF_ADB_PORT, CONF_HOST, DOMAIN, PIPUP_VERSION, STATIC_URL
 from .device import Screen, ScreenError
 from .feed import (
-    IntercomView, UserSessionView,
+    IntercomView, UserSessionView, intercom_enabled,
     ActView, BroadcastAudioView, BroadcastView, CallSessionView, CallStartView, CamView, FeedView,
 )
 from .manager import ScreenManager
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH, Platform.NUMBER]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 SCREEN = vol.Optional("screen")
@@ -201,7 +201,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 
 _PANEL = "arcane-intercom"
-_MODULE = f"{STATIC_URL}/intercom-card.js?v=2"
+_MODULE = f"{STATIC_URL}/intercom-card.js?v=3"
 
 
 async def _sync_intercom(hass: HomeAssistant) -> None:
@@ -212,7 +212,7 @@ async def _sync_intercom(hass: HomeAssistant) -> None:
 
     managers = [
         mgr for mgr in hass.data[DOMAIN].values()
-        if mgr.broadcast_url and mgr.opts.get("intercom_users")
+        if intercom_enabled(mgr)
     ]
     state = hass.data.setdefault(f"{DOMAIN}_frontend", set())
     if managers and "module" not in state:
@@ -247,6 +247,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except ScreenError as err:
         action = "verify manually installed PiPup" if mgr.external_pipup else "install Arcane PiPup"
         raise ConfigEntryNotReady(f"Couldn't {action}: {err}") from err
+    await mgr.async_load_volumes()
     hass.data[DOMAIN][entry.entry_id] = mgr
     for other in hass.data[DOMAIN].values():
         other.push()
@@ -275,4 +276,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Deleting the entry takes the dashboard off the screen (a reload or options change keeps it up)."""
     await Screen(hass, entry.data[CONF_HOST], entry.data.get(CONF_ADB_PORT, 5555)).dismiss()
+    await Store(hass, 1, f"{DOMAIN}.volume.{entry.entry_id}").async_remove()
     await Store(hass, 1, f"{DOMAIN}.notices.{entry.entry_id}").async_remove()

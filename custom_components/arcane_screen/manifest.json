@@ -4,6 +4,7 @@
   "after_dependencies": [
     "calendar",
     "camera",
+    "ffmpeg",
     "frontend",
     "panel_custom",
     "weather"
@@ -22,5 +23,5 @@
   "requirements": [
     "adb-shell[async]>=0.4.4"
   ],
-  "version": "2027.1.1"
+  "version": "2027.1.2"
 }

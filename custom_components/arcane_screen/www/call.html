@@ -17,15 +17,19 @@ button { min-width: 180px; min-height: 62px; border: 0; border-radius: 18px; col
 #decline, #hangup { background: linear-gradient(135deg,#f3787f,#c5334a); }
 .hidden { display: none; }
 audio { display: none; }
+.volume-row { display:flex; align-items:center; gap:12px; margin:10px 0; font:600 16px system-ui,sans-serif; }
+.volume-row input { flex:1; min-width:60px; height:36px; accent-color:#f7bd58; touch-action:pan-x; }
+.volume-row output { min-width:52px; text-align:right; font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
 <main>
   <div id="caller">Incoming call</div>
   <div id="status">Choose Answer or Decline.</div>
-  <div class="actions"><button id="answer">Answer</button><button id="decline">Decline</button><button id="hangup" class="hidden">Hang up</button></div>
+  <label class="volume-row">Call volume<input type="range" min="0" max="400" step="10" value="100" data-volume="call"><output>100%</output></label><div class="actions"><button id="answer">Answer</button><button id="decline">Decline</button><button id="hangup" class="hidden">Hang up</button></div>
   <audio id="remote" autoplay></audio>
 </main>
-<script src="call.js?v=0.1.5.20b25"></script>
+<script src="volume.js?v=1"></script>
+<script src="call.js?v=volume1"></script>
 </body>
 </html>

@@ -72,6 +72,8 @@
           "lightweight_mode": "Lightweight mode (Arcane Screen only)",
           "open_entrances": "Allow chip controls for gates, garage doors and doors",
           "intercom_users": "Home Assistant intercom users (leave empty to disable)",
+          "intercom_ha_to_screen": "Allow selected Home Assistant users to call and broadcast to this screen",
+          "intercom_screen_to_ha": "Allow this screen to call and broadcast to selected Home Assistant users",
           "intercom_sidebar": "Enable sidebar and incoming calls across Home Assistant for selected users",
           "broadcast_url": "HTTPS Home Assistant URL for voice broadcast and calls (optional)",
           "screen_mode": "Screen to display",
@@ -282,6 +284,10 @@
     }
   },
   "entity": {
+    "number": {
+      "broadcast_volume": {"name": "Broadcast volume"},
+      "call_volume": {"name": "Call volume"}
+    },
     "button": {
       "refresh_pipup": {"name": "Refresh PiPup info"},
       "restart_pipup": {"name": "Restart PiPup"},

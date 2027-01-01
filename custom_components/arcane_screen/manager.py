@@ -97,6 +97,7 @@ from .const import (
     SIGNAL_CHANNEL,
     SIGNAL_DIAGNOSTICS,
     SIGNAL_STATUS,
+    SIGNAL_VOLUME,
     STATIC_URL,
     TOGGLE_DOMAINS,
 )
@@ -156,6 +157,8 @@ class ScreenManager:
         self._zero_since: datetime | None = dt_util.utcnow()
         # Notices stay on the screen until cleared, and are kept across restarts.
         self.notices: dict[str, dict[str, Any]] = {}
+        self.volumes = {"broadcast": 100, "call": 100}
+        self._volume_store = Store(hass, 1, f"{DOMAIN}.volume.{entry.entry_id}")
         self._store: Store = Store(hass, 1, f"{DOMAIN}.notices.{entry.entry_id}")
         # Welcome home: a full-screen greeting with up to 3 cameras, shown on request and closed by time, tap or action.
         self.welcome: dict[str, Any] | None = None
@@ -379,6 +382,23 @@ class ScreenManager:
             async_dispatcher_send(self.hass, SIGNAL_DIAGNOSTICS.format(self.entry.entry_id))
 
     # ------------------------------------------------------------------ life cycle
+    async def async_load_volumes(self) -> None:
+        saved = await self._volume_store.async_load()
+        if isinstance(saved, dict):
+            for key, value in saved.items():
+                if key in self.volumes and type(value) is int and 0 <= value <= 400:
+                    self.volumes[key] = value
+
+    async def async_set_volume(self, channel: str, value: int) -> bool:
+        if not isinstance(channel, str) or channel not in self.volumes or type(value) is not int or not 0 <= value <= 400:
+            return False
+        if self.volumes[channel] != value:
+            self.volumes[channel] = value
+            async_dispatcher_send(self.hass, SIGNAL_VOLUME.format(self.entry.entry_id))
+            self.push()
+            await self._volume_store.async_save(dict(self.volumes))
+        return True
+
     async def async_start(self) -> None:
         if not self.external_pipup:
             try:
@@ -981,6 +1001,7 @@ class ScreenManager:
             "phase": self._phase(),
             "weather_configured": bool(self.opts.get(OPT_WEATHER)),
             "screen_id": self.entry.entry_id,
+            "volumes": dict(self.volumes),
             "screen_name": self.entry.title,
             "screen_targets": [
                 {"id": other.entry.entry_id, "name": other.entry.title, "url": other.page_url()}
@@ -1100,6 +1121,8 @@ class ScreenManager:
     # ------------------------------------------------------------------ taps from the page
     async def async_page_action(self, body: dict[str, Any]) -> bool:
         kind = body.get("kind")
+        if kind == "volume":
+            return await self.async_set_volume(body.get("channel"), body.get("value"))
         if kind == "note":
             n = self.notices.get(str(body.get("id")))
             if not n or not n.get("tap_clears"):

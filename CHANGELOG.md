@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027.1.2 (2027-01-01)
+
+- Adjust **Broadcast volume** and **Call volume** separately for each receiving screen from Home Assistant device controls or screen popups. Levels range from 0% to 400% and default to 100%. Call changes apply live. Broadcast changes apply to the next message and use FFmpeg for audio processing.
+- Choose who can start calls and send broadcasts under **General settings**. Allow Home Assistant users to contact the screen, allow the screen to contact users, or enable both directions. Existing selected users keep both directions by default. Answered calls retain two-way audio.
+
 ## 2027.1.1 (2027-01-01)
 
 - Added **Arcane Intercom** for two-way calls and voice broadcasts between screens and signed-in Home Assistant users. Access is disabled until you select **Home Assistant intercom users** in each screen's **General settings**.
