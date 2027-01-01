@@ -106,7 +106,7 @@ from .device import Screen, ScreenError
 # The page is served with long cache headers, so its address must change whenever its contents do,
 # or a screen keeps showing the old copy after an update.
 PAGE_STAMP = hashlib.sha256((Path(__file__).parent / "www" / "screen.html").read_bytes()).hexdigest()[:12]
-from .feed import Line
+from .feed import Line, online_targets
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -995,7 +995,7 @@ class ScreenManager:
                     {"id": other.entry.entry_id, "name": other.entry.title}
                     for other in self.hass.data.get(DOMAIN, {}).values()
                     if other is not self
-                ]
+                ] + online_targets(self)
                 if self.broadcast_url else []
             ),
             "call_targets": (
@@ -1003,7 +1003,7 @@ class ScreenManager:
                     {"id": other.entry.entry_id, "name": other.entry.title}
                     for other in self.hass.data.get(DOMAIN, {}).values()
                     if other is not self and other.broadcast_url
-                ]
+                ] + online_targets(self)
                 if self.broadcast_url else []
             ),
             "chips": [

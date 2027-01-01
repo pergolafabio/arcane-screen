@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.1 (2027-01-01)
+
+- Added **Arcane Intercom** for two-way calls and voice broadcasts between screens and signed-in Home Assistant users. Access is disabled until you select **Home Assistant intercom users** in each screen's **General settings**.
+- Use the sidebar, the optional `custom:arcane-intercom` dashboard card, or both. The integration registers the frontend automatically. Turn off sidebar access for card-only use.
+- Incoming calls appear across Home Assistant views while the sidebar receiver is enabled. Keep Home Assistant open on local HTTPS. Locked-phone notifications are not supported.
+
 ## 2026.12.17 (2026-12-31)
 
 - Added **Lightweight mode** under **General Settings** for each built-in Arcane dashboard. It starts off by default. Turn it on to simplify glass panels, reduce motion, skip duplicate updates and release camera tiles when closed. Camera refresh rates and call controls stay the same.

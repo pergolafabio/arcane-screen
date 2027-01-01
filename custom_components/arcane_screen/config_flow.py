@@ -1067,7 +1067,11 @@ class ArcaneScreenOptions(OptionsFlow):
     async def async_step_export_config(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return await self.async_step_init()
-        exported = json.dumps(dict(self.config_entry.options), indent=2, ensure_ascii=False)
+        transferable = {
+            k: v for k, v in self.config_entry.options.items()
+            if k not in ("intercom_users", "intercom_sidebar")
+        }
+        exported = json.dumps(transferable, indent=2, ensure_ascii=False)
         return self.async_show_form(
             step_id="export_config",
             data_schema=vol.Schema({
@@ -1084,6 +1088,9 @@ class ArcaneScreenOptions(OptionsFlow):
                 imported = json.loads(user_input["config_json"])
                 if not isinstance(imported, dict):
                     raise ValueError
+                # Copying a dashboard configuration must never grant access.
+                imported["intercom_sidebar"] = self.config_entry.options.get("intercom_sidebar", True)
+                imported["intercom_users"] = self.config_entry.options.get("intercom_users", [])
                 if OPT_BROADCAST_URL in imported:
                     imported[OPT_BROADCAST_URL] = _parse_broadcast_url(imported[OPT_BROADCAST_URL])
                 # Older releases exposed row controls on the main screen. Those controls are now page-only.
@@ -1339,7 +1346,8 @@ class ArcaneScreenOptions(OptionsFlow):
                     errors["base"] = "invalid_dashboard_path"
                 else:
                     general_keys = (
-                        OPT_CALL, OPT_CLOCK_24, OPT_LIGHTWEIGHT, OPT_OPEN_ENTRANCES, OPT_BROADCAST_URL, OPT_SCREEN_MODE,
+                        OPT_CALL, OPT_CLOCK_24, OPT_LIGHTWEIGHT, OPT_OPEN_ENTRANCES, OPT_BROADCAST_URL, "intercom_users",
+                        "intercom_sidebar", OPT_SCREEN_MODE,
                         OPT_DASHBOARD_PATH, OPT_RETURN_MIN, OPT_RESTART_ENABLED, OPT_AUTO_MEMORY_TRIM,
                         OPT_RESTART_TIME, OPT_WIDTH, OPT_HEIGHT,
                     )
@@ -1351,6 +1359,11 @@ class ArcaneScreenOptions(OptionsFlow):
                     data[OPT_DASHBOARD_PATH] = dashboard_path
                     return self.async_create_entry(data=data)
 
+        users = [
+            selector.SelectOptionDict(value=user.id, label=user.name or user.id)
+            for user in await self.hass.auth.async_get_users()
+            if user.is_active and not user.system_generated
+        ]
         existing_broadcast_url = options.get(OPT_BROADCAST_URL)
         if existing_broadcast_url is None:
             try:
@@ -1369,6 +1382,10 @@ class ArcaneScreenOptions(OptionsFlow):
             vol.Required(OPT_LIGHTWEIGHT, default=options.get(OPT_LIGHTWEIGHT, False)): bool,
             vol.Required(OPT_OPEN_ENTRANCES, default=options.get(OPT_OPEN_ENTRANCES, False)): bool,
             vol.Optional(OPT_BROADCAST_URL, default=existing_broadcast_url): str,
+            vol.Optional("intercom_users", default=options.get("intercom_users", [])): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=users, multiple=True)
+            ),
+            vol.Required("intercom_sidebar", default=options.get("intercom_sidebar", True)): bool,
             vol.Required(OPT_SCREEN_MODE, default=options.get(OPT_SCREEN_MODE, DEFAULT_SCREEN_MODE)): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=["arcane", "home_assistant"], translation_key="screen_mode")
             ),

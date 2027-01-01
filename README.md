@@ -111,6 +111,26 @@ The **Customize main chips** option lets you set the displayed name and icon for
 
 Use **Arrange item order** to move a chip, big button, page button, or page entity/sensor to a chosen position within its section. Position 1 is first.
 
+### Optional Home Assistant intercom
+
+Arcane Intercom works from the sidebar, a dashboard card, or both. Access starts disabled. Existing screen calls and broadcasts work independently.
+
+1. In Arcane Screen ? **General settings**, configure the HTTPS Home Assistant URL and select **Home Assistant intercom users** for each participating screen. Clear that list to disable access. Importing settings preserves the destination screen's permissions.
+2. Keep **Enable sidebar and incoming calls across Home Assistant** on for sidebar access and a floating receiver. Switch it off on all participating screens for card-only use. A user assigned to any sidebar-enabled screen gets the receiver for their entire intercom contact list.
+3. Refresh Home Assistant. Open **Arcane Intercom** in the sidebar or add the optional dashboard card below. The integration loads the JavaScript automatically. Remove any manually added `intercom-card.js` resource to avoid loading an older version.
+
+```yaml
+type: custom:arcane-intercom
+```
+
+Open Home Assistant over trusted HTTPS on the local network and allow microphone access. Tap **Call** for two-way audio. For a voice message, check recipients, tap **Record**, then **Stop** and **Send**. The same 60-second, 8 MB and five-play limits apply. A browser may require a tap to play incoming audio.
+
+The sidebar entry is shared across Home Assistant and may appear for users without access. The server checks the signed-in account. Users can reach their assigned screens and other online users who share at least one of those screens. Those screens also show online users in the call and broadcast pickers.
+
+Each tab shares one receiver between the sidebar and card. It checks in every 2.5 seconds and presence expires after 15 seconds without a check-in. The first tab to answer takes the call. A voice message goes to the first receiver that retrieves it.
+
+With sidebar access, keep Home Assistant open on any view. In card-only mode, keep the card open. Background tabs and locked phones can miss calls. Home Assistant Cloud, background push notifications and remote WebRTC relays are unsupported.
+
 ### Voice broadcast
 
 First, open Arcane Screen options → **General settings** and enter **HTTPS Home Assistant URL for voice broadcast and calls**. Use the root origin the screen can reach, such as `https://homeassistant.example.com:8123` (no path). Leave it blank to hide the broadcast and call buttons. A valid HTTPS URL is required because Android WebView only grants microphone capture to a secure page origin; when configured, Arcane loads the dashboard from this same URL so it matches PiPup's microphone allow-list. If you have an older entry whose screen URL is already HTTPS, it is prefilled automatically.

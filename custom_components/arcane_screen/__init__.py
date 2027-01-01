@@ -18,6 +18,7 @@ import homeassistant.helpers.config_validation as cv
 from .const import CONF_ADB_PORT, CONF_HOST, DOMAIN, PIPUP_VERSION, STATIC_URL
 from .device import Screen, ScreenError
 from .feed import (
+    IntercomView, UserSessionView,
     ActView, BroadcastAudioView, BroadcastView, CallSessionView, CallStartView, CamView, FeedView,
 )
 from .manager import ScreenManager
@@ -76,6 +77,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     hass.http.register_view(BroadcastAudioView())
     hass.http.register_view(CallStartView())
     hass.http.register_view(CallSessionView())
+    hass.http.register_view(IntercomView())
+    hass.http.register_view(UserSessionView())
     await hass.http.async_register_static_paths(
         [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "www"), True)]
     )
@@ -197,6 +200,41 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
+_PANEL = "arcane-intercom"
+_MODULE = f"{STATIC_URL}/intercom-card.js?v=2"
+
+
+async def _sync_intercom(hass: HomeAssistant) -> None:
+    """Share one frontend module and sidebar across all opted-in screens."""
+    if "frontend" not in hass.config.components:
+        return
+    from homeassistant.components import frontend, panel_custom
+
+    managers = [
+        mgr for mgr in hass.data[DOMAIN].values()
+        if mgr.broadcast_url and mgr.opts.get("intercom_users")
+    ]
+    state = hass.data.setdefault(f"{DOMAIN}_frontend", set())
+    if managers and "module" not in state:
+        frontend.add_extra_js_url(hass, _MODULE)
+        state.add("module")
+    elif not managers and "module" in state:
+        frontend.remove_extra_js_url(hass, _MODULE)
+        state.remove("module")
+
+    sidebar = any(mgr.opts.get("intercom_sidebar", True) for mgr in managers)
+    if sidebar and not frontend.async_panel_exists(hass, _PANEL):
+        await panel_custom.async_register_panel(
+            hass, frontend_url_path=_PANEL, webcomponent_name="arcane-intercom-panel",
+            sidebar_title="Arcane Intercom", sidebar_icon="mdi:phone-in-talk",
+            module_url=_MODULE, embed_iframe=False, trust_external=True,
+        )
+        state.add("panel")
+    elif not sidebar and "panel" in state:
+        frontend.async_remove_panel(hass, _PANEL)
+        state.remove("panel")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     mgr = ScreenManager(hass, entry)
     try:
@@ -214,6 +252,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         other.push()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await mgr.async_start()
+    await _sync_intercom(hass)
     entry.async_on_unload(entry.add_update_listener(_reload))
     return True
 
@@ -227,6 +266,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     mgr: ScreenManager | None = hass.data[DOMAIN].pop(entry.entry_id, None)
     if mgr:
         await mgr.async_stop()
+        await _sync_intercom(hass)
         for other in hass.data[DOMAIN].values():
             other.push()
     return ok

@@ -508,7 +508,7 @@ html.lightweight body, html.lightweight #banner, html.lightweight #welcome { tra
       <div class="bactions"><button class="baction record" id="broadcastRecord">Record voice</button><button class="baction" id="broadcastStop" disabled>Stop</button><span class="spacer"></span><button class="baction primary" id="broadcastSend" disabled>Send</button></div>
     </div>
   </div>
-  <div id="callPicker" class="hidden"><div class="glass" id="callCard"><div class="bhead"><span>Call a screen</span><b></b><div class="rb glass pill" id="callClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></div></div><div class="btargets" id="callTargets"></div><div class="bstatus" id="callPickerStatus">Choose a screen to start a live call.</div><div class="bactions"><span class="spacer"></span><button class="baction primary" id="callStart">Call</button></div></div></div>
+  <div id="callPicker" class="hidden"><div class="glass" id="callCard"><div class="bhead"><span>Start a call</span><b></b><div class="rb glass pill" id="callClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></div></div><div class="btargets" id="callTargets"></div><div class="bstatus" id="callPickerStatus">Choose who to call.</div><div class="bactions"><span class="spacer"></span><button class="baction primary" id="callStart">Call</button></div></div></div>
   <div id="callLive" class="hidden"><div class="glass" id="callLiveCard"><div id="callLiveName"></div><div id="callLiveStatus">Connecting…</div><div class="bactions" style="justify-content:center"><button class="baction record" id="callHangup">Hang up</button></div></div><audio id="callRemoteAudio" autoplay></audio></div>
   <div id="tapfx"></div>
   <div id="pop" class="hidden"><div class="glass popcard" id="popCard"><div class="pscroll" id="popScroll"><div class="pbody" id="popBody"></div></div></div></div>
@@ -1225,7 +1225,7 @@ function stopBroadcastRecording() {
   el('broadcastRecord').disabled = false;
 }
 function startBroadcastRecording() {
-  if (!selectedBroadcastTargets().length) { el('broadcastStatus').textContent = 'Select at least one screen first.'; return; }
+  if (!selectedBroadcastTargets().length) { el('broadcastStatus').textContent = 'Select at least one recipient first.'; return; }
   el('broadcastSend').textContent = 'Send';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
     el('broadcastStatus').textContent = 'Microphone recording is unavailable here. The page needs HTTPS and a WebView/browser that grants microphone access.';
@@ -1292,7 +1292,7 @@ function openCallPicker() {
   el('callTargets').innerHTML = targets.map(function (target) {
     return '<label class="btarget"><input type="radio" name="callTarget" value="' + esc(target.id) + '"><span>' + esc(target.name) + '</span></label>';
   }).join('');
-  el('callPickerStatus').textContent = 'Choose a screen to start a live call.';
+  el('callPickerStatus').textContent = 'Choose who to call.';
   el('callStart').disabled = true;
   el('callPicker').classList.remove('hidden');
   glassify();
@@ -1377,7 +1377,7 @@ function beginCall() {
     pendingStream = stream;
     return fetch(ACT.replace('/act/', '/call/'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ target: selected.value }) }).then(function (r) {
-        if (!r.ok) throw new Error(r.status === 409 ? 'That screen is busy.' : 'The screen could not be reached.');
+        if (!r.ok) throw new Error(r.status === 409 ? 'Recipient busy.' : 'Recipient unreachable.');
         return r.json();
       }).then(function (result) { return { stream: stream, result: result }; });
   }).then(function (ready) {

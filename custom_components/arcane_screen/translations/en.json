@@ -71,6 +71,8 @@
           "clock_24h": "24-hour clock",
           "lightweight_mode": "Lightweight mode (Arcane Screen only)",
           "open_entrances": "Allow chip controls for gates, garage doors and doors",
+          "intercom_users": "Home Assistant intercom users (leave empty to disable)",
+          "intercom_sidebar": "Enable sidebar and incoming calls across Home Assistant for selected users",
           "broadcast_url": "HTTPS Home Assistant URL for voice broadcast and calls (optional)",
           "screen_mode": "Screen to display",
           "dashboard_path": "Home Assistant dashboard path (used in Home Assistant mode)",
