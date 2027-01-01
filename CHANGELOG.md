@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027.1.3 (2027-01-01)
+
+- Media player tiles now show the current station or album artwork as a tinted background and a square thumbnail. If the player has no artwork, its icon stays visible.
+- Tap a media player tile or dashboard chip to see track details and control that player. The popup shows the playback, volume, mute, power and source controls supported by the selected zone. Existing tiles update automatically.
+
 ## 2027.1.2 (2027-01-01)
 
 - Adjust **Broadcast volume** and **Call volume** separately for each receiving screen from Home Assistant device controls or screen popups. Levels range from 0% to 400% and default to 100%. Call changes apply live. Broadcast changes apply to the next message and use FFmpeg for audio processing.

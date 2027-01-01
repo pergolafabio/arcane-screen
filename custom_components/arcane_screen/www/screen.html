@@ -252,6 +252,26 @@ html.tint-alert .glass:not(.npill):not(.on):not(.warn):not(.alert):not(.good):no
 .tl { height: 54px; border-radius: 14px; display: flex; align-items: center; gap: 9px; padding: 0 10px; overflow: hidden;
       background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .2); }
 .tl svg { flex: none; }
+.tl.media-art { position:relative; isolation:isolate; text-shadow:0 1px 5px #000; }
+.media-art > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.42; z-index:-2; }
+.media-art .media-thumb { display:grid; place-items:center; position:relative; flex:none; width:40px; height:40px; border-radius:9px; overflow:hidden; }
+.media-art .media-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#17213a; }
+.media-art:after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(8,14,34,.78),rgba(8,14,34,.18),rgba(8,14,34,.72)); z-index:-1; }
+.player { display:grid; gap:14px; padding:4px 2px; }
+.player-main { display:flex; align-items:center; gap:20px; }
+.player-cover { position:relative; flex:none; width:148px; height:148px; border-radius:18px; overflow:hidden; background:#182342; display:grid; place-items:center; }
+.player-cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.player-info { min-width:0; flex:1; }
+.player-info > * { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.player-title { font-size:24px; font-weight:750; }
+.player-detail { font-size:16px; color:var(--mut); margin:5px 0 12px; }
+.player-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.player button,.player select { background:rgba(255,255,255,.14); color:white; border:1px solid rgba(255,255,255,.22); border-radius:15px; min-height:46px; padding:0 14px; font:600 16px system-ui; }
+.player button.primary,.player button:active { background:#f7bd58; color:#241903; }
+.player select { flex:1; min-width:140px; max-width:100%; }
+.player option { color:#17203c; background:white; }
+.player .volume-row { margin:0; }
+.player-error { color:#ffb4a2; font-size:14px; }
 .tl .tlname { min-width: 0; flex: 1 1 auto; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl .tlstate { min-width: 0; max-width: 48%; flex: 0 1 auto; text-align: right; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl.on { background: linear-gradient(160deg, rgba(125, 225, 175, .42), rgba(125, 225, 175, .18)); }
@@ -1094,7 +1114,9 @@ function moveEnergyPage(delta) { ENERGY_PAGE = (ENERGY_PAGE + delta + 4) % 4; re
 function pageTile(c, n) {
   var ic = c.icon === 'gate' ? gateSvg(c.gate || 'closed', 28) : svg(c.icon, 26);
   var val = c.text !== c.name ? c.text : String(c.state || '').charAt(0).toUpperCase() + String(c.state || '').slice(1);
-  return '<div class="tl ' + esc(c.tone || '') + '" data-pop="chip" data-i="' + c.i + '" data-p="' + n + '">' + ic +
+  var art = c.media && c.media.art;
+  if (art) ic = mediaImage(art) + '<span class="media-thumb">' + ic + mediaImage(art) + '</span>';
+  return '<div class="tl ' + esc(c.tone || '') + (art ? ' media-art' : '') + '" data-pop="chip" data-i="' + c.i + '" data-p="' + n + '">' + ic +
     '<span class="tlname">' + esc(c.name) + '</span><b class="tlstate">' + esc(val) + '</b></div>';
 }
 function renderPage() {
@@ -1480,6 +1502,55 @@ function btnTap(b) {
 // ---------- popouts ----------
 var popTimer = null, popChip = -1, popPage = -1, popLight = null, popVacuum = null;
 function popHead(title) { return '<div class="ph"><div class="lab">' + esc(title) + '</div><div class="x">Tap to close</div></div>'; }
+function mediaImage(url) {
+  return '<img alt="" referrerpolicy="no-referrer" src="' + esc(url) + '">';
+}
+el('root').addEventListener('error', function (e) {
+  if (e.target.matches && e.target.matches('.media-art > img,.media-thumb img,.player-cover img')) {
+    if (e.target.parentNode.classList.contains('media-art')) e.target.parentNode.classList.remove('media-art');
+    e.target.remove();
+  }
+}, true);
+function playerPopup(c) {
+  var m = c.media, actions = c.actions || [];
+  function button(a) {
+    var primary = a.a === 'media_play' || a.a === 'media_pause' || (a.a === 'volume_mute' && m.muted);
+    return '<button class="' + (primary ? 'primary' : '') + '" data-player-action="' + esc(a.a) + '">' + esc(a.label) + '</button>';
+  }
+  var transport = '', controls = '', volume = '', source = '';
+  actions.forEach(function (a) {
+    if (a.a === 'volume_set') {
+      if (m.volume !== null) volume = '<label class="volume-row">Volume<input type="range" min="0" max="100" step="1" data-player-action="volume_set" value="' + m.volume + '"><output>' + m.volume + '%</output></label>';
+    } else if (a.a === 'select_source') {
+      if (m.sources.length) source = '<select aria-label="Source" data-player-action="select_source"><option disabled selected>Source</option>' +
+        m.sources.map(function (v) { return '<option value="' + esc(v) + '"' + (v === m.source ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select>';
+    } else if (a.a.indexOf('media_') === 0 && a.a !== 'media_stop') transport += button(a);
+    else controls += button(a);
+  });
+  return popHead(c.name) + '<div class="player" data-player="' + esc(m.player) + '">' +
+    '<div class="player-main"><div class="player-cover">' + svg('music', 56) + (m.art ? mediaImage(m.art) : '') + '</div>' +
+    '<div class="player-info"><div class="player-title">' + esc(m.title || m.source || c.name) + '</div>' +
+    '<div class="player-detail">' + esc([m.artist, m.source !== m.title && m.source, c.state].filter(Boolean).join(' ? ')) +
+    '</div><div class="player-controls">' + transport + '</div></div></div>' + volume +
+    '<div class="player-controls">' + controls + source + '</div><div class="player-error" role="status"></div></div>';
+}
+function playerAction(control) {
+  var player = control.closest('.player');
+  var action = control.getAttribute('data-player-action');
+  var body = { kind:'chip', i:popChip, player:player.getAttribute('data-player'), a:action };
+  if (popPage >= 0) body.p = popPage;
+  if (action === 'volume_set') body.value = Number(control.value);
+  if (action === 'volume_mute') body.value = !control.classList.contains('primary');
+  if (action === 'select_source') body.value = control.value;
+  clearTimeout(popTimer); popTimer = setTimeout(closePop, 30000);
+  if (popPage >= 0) pageIdle();
+  send(body).catch(function () { player.querySelector('.player-error').textContent = 'Could not change this player.'; });
+}
+function selectedChip(data) {
+  if (!data) return null;
+  var list = popPage >= 0 ? ((data.pages || [])[popPage] || {}).tiles : data.chips;
+  return (list || [])[popChip];
+}
 var POPS = {
   hours: function (d) {
     var n = d.now || {}, t = d.today || {}, kind = iconFor(n.cond);
@@ -1508,8 +1579,8 @@ var POPS = {
       (d.events_more > 0 ? '<div class="note">and ' + d.events_more + ' more in the calendar</div>' : '');
   },
   chip: function (d) {
-    var src = popPage >= 0 ? ((d.pages || [])[popPage] || {}).tiles : d.chips;
-    var c = (src || [])[popChip];
+    var c = selectedChip(d);
+    if (c && c.media) return playerPopup(c);
     if (!c) return popHead('');
     var ic = c.icon === 'gate' ? gateSvg(c.gate || 'closed', 44) : svg(c.icon, 40);
     var cap = function (s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -1578,7 +1649,7 @@ function popOpen() { var c = el('pop').classList; return !c.contains('hidden') &
 function popFill(kind) {
   if (!POPS[kind] || (!CUR && kind !== 'walls')) return false;
   el('popBody').innerHTML = POPS[kind](CUR);
-  el('popScroll').classList.toggle('light-controls', kind === 'light');
+  el('popScroll').classList.toggle('light-controls', kind === 'light' || !!el('popBody').querySelector('.player'));
   popSet(0, 0);
   return true;
 }
@@ -1607,7 +1678,7 @@ function popMin() { return Math.min(0, el('popScroll').clientHeight - el('popBod
 function popSet(y, ms) { var b = el('popBody'); b.style.transition = ms ? 'transform ' + ms + 'ms cubic-bezier(.2, .8, .2, 1)' : 'none'; b.style.transform = y ? 'translate3d(0,' + y.toFixed(1) + 'px,0)' : 'none'; popY = y; }
 (function () {
   var sc = el('popScroll');
-  sc.addEventListener('pointerdown', function (e) { popDrag = { y0: e.clientY, base: popY, ly: e.clientY, lt: e.timeStamp, v: 0, moved: false }; });
+  sc.addEventListener('pointerdown', function (e) { if (e.target.closest('.player')) return; popDrag = { y0: e.clientY, base: popY, ly: e.clientY, lt: e.timeStamp, v: 0, moved: false }; });
   sc.addEventListener('pointermove', function (e) {
     var d = popDrag; if (!d) return;
     var dy = e.clientY - d.y0;
@@ -1689,6 +1760,10 @@ function sendVacuumAction(action, speed) {
   });
 }
 el('root').addEventListener('input', function (e) {
+  if (e.target.matches('.player input')) {
+    e.target.nextElementSibling.textContent = e.target.value + '%';
+    return;
+  }
   var input = e.target.closest('[data-light-control]');
   if (!input || !popOpen()) return;
   var row = input.previousElementSibling;
@@ -1697,6 +1772,7 @@ el('root').addEventListener('input', function (e) {
   if (input.getAttribute('data-light-control') !== 'color') queueLightControl(input);
 });
 el('root').addEventListener('change', function (e) {
+  if (popOpen() && e.target.matches('.player input,.player select')) { playerAction(e.target); return; }
   var fan = e.target.closest('[data-vacuum-speed]');
   if (fan && popOpen()) { sendVacuumAction('fan_speed', fan.value); return; }
   var input = e.target.closest('[data-light-control]');
@@ -1766,6 +1842,11 @@ el('root').addEventListener('click', function (e) {
   }
   if (popOpen()) {
     if (Date.now() - popDragAt < 400) return;
+    if (t.closest('.player')) {
+      var mediaButton = t.closest('button[data-player-action]');
+      if (mediaButton) playerAction(mediaButton);
+      return;
+    }
     if (t.closest('[data-light-control]')) { clearTimeout(popTimer); popTimer = setTimeout(closePop, 30000); return; }
     if (t.closest('[data-vacuum-speed]')) { clearTimeout(popTimer); popTimer = setTimeout(closePop, 30000); return; }
     var va = t.closest('[data-vacuum-action]'), b = t.closest('.act'), w = t.closest('[data-wall]');
@@ -1942,7 +2023,14 @@ function render(d) {
       glassify();
     }
   }
+  var player = popOpen() && el('popBody').querySelector('.player');
+  var previous = player && selectedChip(CUR);
   CUR = d;
+  if (player) {
+    var current = selectedChip(d);
+    if (!current || !current.media || current.media.player !== player.getAttribute('data-player')) closePop();
+    else if (JSON.stringify(previous) !== JSON.stringify(current) && !player.querySelector('input:active, select:active')) popFill('chip');
+  }
   if (changed('screen_title', [d.screen_id, d.screen_name, !!DEVICE_RETURN_URL])) updateScreenTitle(d);
   applyPhase(d);
   var touched = false;

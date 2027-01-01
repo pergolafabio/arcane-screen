@@ -92,6 +92,8 @@ To copy settings between screens, open **Export / import configuration** in the 
 
 ### Pages
 
+Add a `media_player` to a page as an entity tile to see its current artwork behind the player name and state. Tap the tile or a main dashboard media chip to see the player?s cover, track and artist. The popup shows the playback, volume, mute, power and source controls supported by that player. Each zone uses its own artwork and falls back to its icon if the image is unavailable. Existing media tiles need no configuration changes.
+
 Up to 8 pages, shown as a row of buttons just above the chips. Tapping one opens a clean screen of its own. Use the previous / next arrows in the top right or swipe horizontally across the page content to move between pages without returning to the Main screen. When content is taller than the display, swipe vertically to scroll; the page title and navigation stay visible. The back arrow returns to Main; the exit button closes the dashboard. It also goes back to Main by itself after 90 seconds without page activity. For each page you choose:
 
 | Option | What it does |

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
 
+from homeassistant.components.media_player.const import MediaPlayerEntityFeature as MediaFeature
 from homeassistant.components.vacuum import VacuumEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -1216,8 +1217,28 @@ class ScreenManager:
             eid = item["entity_id"]
             allowed = {a["a"] for a in actions_for(self.hass.states.get(eid), eid, bool(self.opts.get(OPT_OPEN_ENTRANCES, False)))}
             act = body.get("a")
-            if act not in allowed:
+            if not isinstance(act, str) or act not in allowed:
                 return False
+            if eid.startswith("media_player."):
+                if body.get("player") != eid:
+                    return False
+                state = self.hass.states.get(eid)
+                data = {"entity_id": eid}
+                value = body.get("value")
+                if act == "volume_set":
+                    if type(value) is not int or not 0 <= value <= 100:
+                        return False
+                    data["volume_level"] = value / 100
+                elif act == "volume_mute":
+                    if not isinstance(value, bool):
+                        return False
+                    data["is_volume_muted"] = value
+                elif act == "select_source":
+                    if not isinstance(value, str) or value not in (state.attributes.get("source_list") or []):
+                        return False
+                    data["source"] = value
+                await self.hass.services.async_call("media_player", act, data, blocking=False)
+                return True
         elif kind == "button" and 0 <= i < len(buttons):
             item = buttons[i]
             eid = item["entity_id"]
@@ -1347,6 +1368,45 @@ def _short(name: str) -> str:
     return name if len(name) <= 22 else name[:21] + "…"
 
 
+def media_actions(st: State) -> list[dict[str, str]]:
+    """Offer only commands currently advertised by this player."""
+    features = MediaFeature(st.attributes.get("supported_features") or 0)
+    off = st.state in ("off", "standby")
+    playing = st.state in ("playing", "buffering")
+    muted = st.attributes.get("is_volume_muted", False)
+    controls = [
+        (MediaFeature.PREVIOUS_TRACK, "media_previous_track", "Previous"),
+        (MediaFeature.PAUSE, "media_pause", "Pause") if playing else (MediaFeature.PLAY, "media_play", "Play"),
+        (MediaFeature.NEXT_TRACK, "media_next_track", "Next"),
+        (MediaFeature.STOP, "media_stop", "Stop"),
+        (MediaFeature.VOLUME_MUTE, "volume_mute", "Unmute" if muted else "Mute"),
+        (MediaFeature.VOLUME_SET, "volume_set", "Volume"),
+        (MediaFeature.VOLUME_STEP, "volume_down", "Vol ?"),
+        (MediaFeature.VOLUME_STEP, "volume_up", "Vol +"),
+        (MediaFeature.SELECT_SOURCE, "select_source", "Source"),
+        (MediaFeature.TURN_ON, "turn_on", "Power on") if off else (MediaFeature.TURN_OFF, "turn_off", "Power off"),
+    ]
+    return [{"a": service, "label": label} for flag, service, label in controls if features & flag]
+
+
+def media_info(st: State, eid: str) -> dict[str, Any]:
+    attrs = st.attributes
+    art = attrs.get("entity_picture_local") or attrs.get("entity_picture")
+    if st.state in ("off", "standby", STATE_UNAVAILABLE, STATE_UNKNOWN) or not (
+        isinstance(art, str) and art.startswith((f"/api/media_player_proxy/{eid}?", "/local/", "https://"))
+    ):
+        art = None
+    volume = _num(attrs.get("volume_level"))
+    return {
+        "player": eid, "art": art,
+        "title": attrs.get("media_title") or attrs.get("media_channel"),
+        "artist": attrs.get("media_artist") or attrs.get("media_album_name"),
+        "volume": round(volume * 100) if volume is not None and 0 <= volume <= 1 else None,
+        "muted": bool(attrs.get("is_volume_muted")),
+        "source": attrs.get("source"), "sources": attrs.get("source_list") or [],
+    }
+
+
 def actions_for(st: State | None, eid: str, entrances: bool = False) -> list[dict[str, str]]:
     if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
         return []
@@ -1355,7 +1415,7 @@ def actions_for(st: State | None, eid: str, entrances: bool = False) -> list[dic
     domain = eid.split(".")[0]
     s = st.state
     if domain == "media_player":
-        return [{"a": "playpause", "label": "Pause" if s == "playing" else "Play"}]
+        return media_actions(st)
     if domain == "vacuum":
         return [action for action in vacuum_actions_for(st) if action["a"] != "fan_speed"]
     if domain in TOGGLE_DOMAINS:
@@ -1376,7 +1436,6 @@ SERVICES = {
     "open": "open_cover",
     "close": "close_cover",
     "stop": "stop_cover",
-    "playpause": "media_play_pause",
     "start_pause": "start_pause",
     "start": "start",
     "pause": "pause",
@@ -1499,6 +1558,7 @@ def chip_for(st: State | None, eid: str, i: int, entrances: bool = False, name_o
         chip["icon"] = "person"
         chip["tone"] = "on" if s == "home" else ""
     elif domain == "media_player":
+        chip["media"] = media_info(st, eid)
         chip["icon"] = "note"
         chip["tone"] = "on" if s == "playing" else ""
     elif domain in PRESS_DOMAINS:
